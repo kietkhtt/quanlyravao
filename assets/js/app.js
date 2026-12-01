@@ -818,7 +818,7 @@
       U.download(blob, name);
       addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, soan: (d.nguoi_soan || '').trim(), action: 'Word', data: U.clone(data()) });
       rememberSoan(d.nguoi_soan);
-      logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'word' });
+      logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'word', f: name });
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
@@ -851,11 +851,39 @@
     try {
       const batch = q.slice(0, 20);
       const r = await fetch(STATS_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'log', recs: batch }) });
-      if (r.ok) { U.store.set('statsQueue', U.store.get('statsQueue', []).slice(batch.length)); flushing = false; if (q.length > batch.length) flushStats(); return; }
+      if (r.ok) { U.store.set('statsQueue', U.store.get('statsQueue', []).slice(batch.length)); flushing = false; if (q.length > batch.length) flushStats(); else loadSharedHistory(); return; }
     } catch (e) { /* ngoại tuyến: gửi lại lần sau */ }
     flushing = false;
   }
   window.QLHL_LOGSTAT = logStat;
+  function fmtVN(t) { const d = new Date(t); if (isNaN(d)) return String(t || ''); const z = function (n) { return (n < 10 ? '0' : '') + n; }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
+
+  // Lịch sử chung: mọi lượt xuất Word / in của tất cả người dùng (đọc từ máy chủ)
+  let sharedHist = null, sharedErr = '';
+  async function loadSharedHistory() {
+    if (!apiAvailable()) { sharedErr = 'Lịch sử chung chỉ có khi dùng bản trên mạng.'; renderSharedHistory(); return; }
+    try {
+      const r = await fetch(STATS_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'recent' }), cache: 'no-store' });
+      const j = await r.json().catch(function () { return {}; });
+      if (!r.ok || !j.ok) throw new Error(j.error || 'Không tải được lịch sử chung.');
+      sharedHist = j; sharedErr = '';
+    } catch (e) { sharedErr = e.message || 'Không kết nối được máy chủ.'; }
+    renderSharedHistory();
+  }
+  function renderSharedHistory() {
+    const box = $('#history-shared'); if (!box) return;
+    if (sharedErr && !sharedHist) { box.innerHTML = '<div class="empty">' + U.esc(sharedErr) + '</div>'; return; }
+    if (!sharedHist) { box.innerHTML = '<div class="empty">Đang tải…</div>'; return; }
+    const pending = U.store.get('statsQueue', []).length;
+    const ACT = { word: 'Xuất Word', 'in': 'In / PDF', loat: 'Hàng loạt' };
+    const recs = sharedHist.recs || [];
+    box.innerHTML = (pending ? '<p class="muted">Còn ' + pending + ' lượt trên máy này chưa gửi được lên máy chủ (sẽ tự gửi khi có mạng).</p>' : '') +
+      (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Biểu mẫu</th><th>Tên file</th><th>Hình thức</th></tr></thead><tbody>' +
+        recs.map(function (r, i) {
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td><td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc(r.f || '—') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (sharedHist.total > recs.length ? '<p class="muted">Hiện ' + recs.length + '/' + sharedHist.total + ' lượt gần nhất. Xem đầy đủ ở “Thống kê (quản trị)”.</p>' : '')
+        : '<div class="empty">Chưa có văn bản nào được xuất.</div>');
+  }
 
   // Bảng thống kê toàn bộ văn bản đã soạn (chỉ quản trị viên)
   async function openStats() {
@@ -871,7 +899,7 @@
     let recs;
     try { recs = await load(); } catch (e) { toast(e.message, true); return; }
     const ACT = { word: 'Xuất Word', 'in': 'In / PDF', loat: 'Hàng loạt' };
-    function fmtT(t) { const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('vi-VN', { hour12: false }); }
+    function fmtT(t) { return fmtVN(t); }
     let month = '', sel = new Set();
     while (true) {
       const months = Array.from(new Set(recs.map(function (r) { return String(r.t).slice(0, 7); }))).sort().reverse();
@@ -912,11 +940,11 @@
         });
       if (res === 'xlsx') {
         const list = view();
-        const rows = [['STT', 'Thời gian', 'Người soạn', 'Mã mẫu', 'Biểu mẫu', 'Đội / đơn vị', 'Hình thức', 'Số văn bản']].concat(list.map(function (r, i) {
-          return [String(i + 1), fmtT(r.t), r.s || '', r.m || '', r.ti || '', r.d || '', ACT[r.a] || r.a || '', String(r.n || 1)];
+        const rows = [['STT', 'Thời gian', 'Người soạn', 'Mã mẫu', 'Biểu mẫu', 'Đội / đơn vị', 'Tên file', 'Hình thức', 'Số văn bản']].concat(list.map(function (r, i) {
+          return [String(i + 1), fmtT(r.t), r.s || '', r.m || '', r.ti || '', r.d || '', r.f || '', ACT[r.a] || r.a || '', String(r.n || 1)];
         }));
         const byS = [['STT', 'Người soạn', 'Số văn bản']].concat(group(list, 's').map(function (r, i) { return [String(i + 1), r[0], String(r[1])]; }));
-        U.download(window.XLSX_LITE.write([{ name: 'Chi tiet', rows: rows, widths: [6, 20, 24, 10, 48, 24, 14, 12], header: true, freeze: true }, { name: 'Theo nguoi soan', rows: byS, widths: [6, 30, 14], header: true }]),
+        U.download(window.XLSX_LITE.write([{ name: 'Chi tiet', rows: rows, widths: [6, 20, 24, 10, 40, 20, 50, 14, 12], header: true, freeze: true }, { name: 'Theo nguoi soan', rows: byS, widths: [6, 30, 14], header: true }]),
           'Thong ke van ban' + (month ? ' ' + month : '') + '.xlsx');
         continue;
       }
@@ -952,7 +980,7 @@
     const d = data();
     addHistory({ tplId: t.id, code: t.code, title: t.title, file: '(In / PDF) ' + t.title, soan: (d.nguoi_soan || '').trim(), action: 'In', data: U.clone(d) });
     rememberSoan(d.nguoi_soan);
-    logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'in' });
+    logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'in', f: safeName(t.code + ' - ' + (t.fileName ? t.fileName(filled(t, d)) : t.title)) });
     setTimeout(function () { window.print(); }, 50);
   }
 
@@ -1483,7 +1511,7 @@
     $$('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + name; });
     if (name === 'forms') renderFormsView();
     if (name === 'contacts') renderContacts();
-    if (name === 'drafts') renderDraftsView();
+    if (name === 'drafts') { renderDraftsView(); renderSharedHistory(); loadSharedHistory(); }
     if (name === 'settings') renderSettings();
     if (name === 'draft') setTimeout(fitZoom, 0);
     try { history.replaceState(null, '', '#' + name); } catch (e) { /* bỏ qua */ }
@@ -1631,6 +1659,7 @@
       if (b.dataset.open) { const x = st.drafts.find(function (y) { return y.id === b.dataset.open; }); if (x) { openData(x.tplId, x.data, x.id); toast('Đã mở bản nháp “' + x.name + '”.'); } }
       if (b.dataset.dup) { const x = st.drafts.find(function (y) { return y.id === b.dataset.dup; }); if (x) { const c = U.clone(x); c.id = U.uid('d'); c.name = x.name + ' (bản sao)'; c.updatedAt = U.nowStamp(); st.drafts.unshift(c); U.store.set('drafts', st.drafts); renderDraftsView(); } }
       if (b.id === 'btn-stats') { openStats(); return; }
+      if (b.id === 'btn-hist-reload') { flushStats(); loadSharedHistory(); return; }
       if ((b.dataset.del || b.id === 'btn-clear-history') && !canDelete()) { toast('Chỉ quản trị viên được xoá. Đăng nhập quản trị ở tab Cài đặt.', true); return; }
       if (b.dataset.del) {
         const x = st.drafts.find(function (y) { return y.id === b.dataset.del; });

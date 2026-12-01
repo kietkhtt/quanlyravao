@@ -216,7 +216,7 @@
     const fname = 'Hop dong lao dong (' + n + ' file) - ' + U.fmtShort(U.todayISO()).replace(/\//g, '-') + '.zip';
     U.download(out, fname);
     A.addHistory({ tplId: A.st.tplId, code: 'HĐ', title: 'Hợp đồng hàng loạt', file: fname, soan: soan, action: 'Hàng loạt', data: {} });
-    if (window.QLHL_LOGSTAT) window.QLHL_LOGSTAT({ m: 'HĐ', ti: 'Hợp đồng lao động (hàng loạt)', s: soan, d: '', a: 'loat', n: n });
+    if (window.QLHL_LOGSTAT) window.QLHL_LOGSTAT({ m: 'HĐ', ti: 'Hợp đồng lao động (hàng loạt)', s: soan, d: '', a: 'loat', n: n, f: fname });
     A.toast('Đã tạo ' + n + ' hợp đồng trong file ' + fname);
   };
 

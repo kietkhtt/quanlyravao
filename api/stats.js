@@ -1,5 +1,6 @@
 /* Thống kê văn bản đã soạn (lưu trên Vercel Blob, mỗi lượt là 1 bản ghi nhỏ).
    POST {action:'log', rec}                 -> ghi 1 lượt (ai cũng ghi được; không chứa dữ liệu cá nhân VĐV)
+   POST {action:'recent'}                   -> lịch sử chung (ai có link cũng xem được; không có mã xoá)
    POST {action:'list'}            [admin]  -> toàn bộ bản ghi
    POST {action:'delete', ids:[]}  [admin]  -> xoá bản ghi
    Mật khẩu quản trị: biến môi trường ADMIN_PASSWORD (giống /api/settings).
@@ -23,6 +24,17 @@ function sameSecret(a, b) {
   const y = crypto.createHash('sha256').update(String(b)).digest();
   return crypto.timingSafeEqual(x, y);
 }
+async function listAll() {
+  const out = []; let cursor;
+  for (let i = 0; i < 50; i++) {
+    const r = await list({ prefix: PREFIX, limit: 1000, cursor: cursor });
+    r.blobs.forEach(function (b) { const x = decode(b); if (x) out.push(x); });
+    if (!r.hasMore) break;
+    cursor = r.cursor;
+  }
+  out.sort(function (a, b) { return a.t < b.t ? 1 : -1; });
+  return out;
+}
 async function readBody(req) {
   if (req.body && typeof req.body === 'object') return req.body;
   if (typeof req.body === 'string') return JSON.parse(req.body || '{}');
@@ -39,9 +51,10 @@ function cleanRec(r) {
   return {
     t: clip(r.t, 30) || new Date().toISOString(),
     m: clip(r.m, 12),          // mã biểu mẫu
-    ti: clip(r.ti, 80),        // tên biểu mẫu
-    s: clip(r.s, 50),          // người soạn
-    d: clip(r.d, 60),          // đội / đơn vị
+    ti: clip(r.ti, 40),        // tên biểu mẫu (rút gọn)
+    s: clip(r.s, 40),          // người soạn
+    d: clip(r.d, 40),          // đội / đơn vị
+    f: clip(r.f, 100),         // tên file đã xuất
     a: clip(r.a, 10),          // word | in | loat
     n: Math.max(1, Math.min(500, parseInt(r.n, 10) || 1))
   };
@@ -74,6 +87,11 @@ module.exports = async function handler(req, res) {
       return send(res, 200, { ok: true, n: recs.length });
     }
 
+    if (body.action === 'recent') {
+      const all = await listAll();
+      return send(res, 200, { ok: true, total: all.length, recs: all.slice(0, 300).map(function (r) { const x = Object.assign({}, r); delete x.id; return x; }) });
+    }
+
     // Các thao tác còn lại cần quyền quản trị
     const f = fails.get(ip);
     if (f && f.until > Date.now()) return send(res, 429, { ok: false, error: 'Nhập sai quá nhiều lần. Thử lại sau ít phút.' });
@@ -88,17 +106,7 @@ module.exports = async function handler(req, res) {
     }
     fails.delete(ip);
 
-    if (body.action === 'list') {
-      const out = []; let cursor;
-      for (let i = 0; i < 50; i++) {
-        const r = await list({ prefix: PREFIX, limit: 1000, cursor: cursor });
-        r.blobs.forEach(function (b) { const x = decode(b); if (x) out.push(x); });
-        if (!r.hasMore) break;
-        cursor = r.cursor;
-      }
-      out.sort(function (a, b) { return a.t < b.t ? 1 : -1; });
-      return send(res, 200, { ok: true, recs: out });
-    }
+    if (body.action === 'list') return send(res, 200, { ok: true, recs: await listAll() });
     if (body.action === 'delete') {
       const ids = (Array.isArray(body.ids) ? body.ids : []).filter(function (u) { return typeof u === 'string' && /^https:\/\/[^/]+\.blob\.vercel-storage\.com\/stats\//.test(u); }).slice(0, 1000);
       if (ids.length) await del(ids);
