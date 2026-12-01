@@ -248,8 +248,9 @@
       { key: 'ten_giai', label: 'Tên giải / nhiệm vụ', type: 'text', required: true, placeholder: 'VD: Vô địch quốc gia năm 2026' },
       { group: 'Danh sách được về địa phương' },
       { key: 'ds', label: 'HLV, VĐV', type: 'people', required: true, columns: [
-        { key: 'vai_tro', label: 'Vai trò', type: 'select', options: ['VĐV', 'HLV'], w: 22 },
-        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 78 }
+        { key: 'vai_tro', label: 'Vai trò', type: 'select', options: ['VĐV', 'HLV'], w: 18 },
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 50 },
+        { key: 'doi', label: 'Thuộc đội', type: 'select', options: ['Đội tuyển', 'Đội tuyển trẻ'], w: 32 }
       ] },
       { key: 'tu_ngay', label: 'Từ ngày', type: 'date', required: true, half: true },
       { key: 'den_ngay', label: 'Đến ngày', type: 'date', required: true, half: true },
@@ -266,18 +267,19 @@
         M.kinhGui([[F(d.kinh_gui)]]),
         P(['Trung tâm Huấn luyện thể thao quốc gia nhận được Công văn số ', F(d.so_cv_den, '…/…'), ' ', FD(d.ngay_cv_den), ' của ', F(d.don_vi_gui), ' về việc xin phép cho huấn luyện viên, vận động viên đang tập huấn đội tuyển ', team(d), ' quốc gia về tham dự giải ', Fd(giai(d.ten_giai)), '. Trung tâm Huấn luyện thể thao quốc gia đồng ý giải quyết cho các huấn luyện viên, vận động viên có tên sau được trở về địa phương gồm:'])
       ];
-      let i = 1;
-      [['Huấn luyện viên', h], ['Vận động viên', v]].forEach(function (g) {
-        if (!g[1].length) return;
-        if (g[1].length === 1) blocks.push(P([(i++) + '. ' + g[0] + ': ' + g[1][0].ho_ten + '.'], { align: 'left' }));
-        else {
-          blocks.push(P([(i++) + '. ' + g[0] + ':'], { align: 'left', after: 2 }));
-          g[1].forEach(function (p, k) { blocks.push(P(['- ' + (p.ho_ten || '……') + (k === g[1].length - 1 ? '.' : ';')], { align: 'left', after: 2 })); });
-        }
+      // Trình bày như mẫu chuẩn: nhãn – họ tên – thuộc đội, căn thẳng cột, không gạch đầu dòng, không chấm phẩy
+      const defDoi = /trẻ/i.test(d.doi_tuyen || '') ? 'Đội tuyển trẻ' : 'Đội tuyển';
+      const rows = [];
+      [['Huấn luyện viên:', h], ['Vận động viên:', v]].forEach(function (g) {
+        g[1].forEach(function (p, k) {
+          const doi = p.doi == null ? defDoi : p.doi;
+          rows.push([[''], [k === 0 ? g[0] : ''], [p.ho_ten ? p.ho_ten : F('', '……………')], [doi]]);
+        });
       });
-      if (!list.length) blocks.push(P([(i++) + '. Huấn luyện viên, vận động viên: ', F('', '………………………')]));
+      if (!rows.length) rows.push([[''], ['Vận động viên:'], [F('', '………………………')], ['']]);
+      blocks.push(M.grid({ widths: [8, 25, 40, 27], rows: rows }));
       blocks.push(
-        P([(i++) + '. Thời gian: '].concat(range(d)).concat(['.']), { align: 'left' }),
+        P(['Thời gian: '].concat(range(d)), { align: 'left', indent: true }),
         P(['Trong thời gian các huấn luyện viên, vận động viên trở về địa phương, ', F(d.don_vi_quan_ly), ' chịu trách nhiệm quản lý toàn diện, đồng thời chi trả các chế độ cho các huấn luyện viên, vận động viên có tên nêu trên.']),
         P(['Trân trọng./.']),
         M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d))

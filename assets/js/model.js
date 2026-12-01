@@ -59,6 +59,9 @@
     return { t: 'kinhgui', items: items };
   };
 
+  // Danh sách căn cột không kẻ khung (VD: "Vận động viên:  Nguyễn Văn A   Đội tuyển"). widths: % bề rộng vùng chữ
+  M.grid = function (o) { return Object.assign({ t: 'grid', size: 14, after: 3 }, o); };
+
   // Bảng danh sách. head: mảng các hàng tiêu đề [{text, colSpan, rowSpan}], rows: mảng hàng (mỗi ô là runs)
   M.table = function (o) {
     const t = Object.assign({ t: 'table', size: 13 }, o);
@@ -311,6 +314,10 @@
           }
           break;
         case 'table': cur.push(tableHTML(b, clean)); break;
+        case 'grid':
+          cur.push('<table class="d-grid" style="font-size:' + b.size + 'pt"><colgroup>' + b.widths.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><tbody>' +
+            b.rows.map(function (row) { return '<tr>' + row.map(function (c) { return '<td style="padding-bottom:' + b.after + 'pt">' + runsHTML(c || [], clean) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
+          break;
         case 'sign':
           if (b.date) cur.push('<p class="d-signdate">' + runsHTML(b.date, clean) + '</p>');
           b.rows.forEach(function (row) {
@@ -499,6 +506,17 @@
             });
           }
           break;
+        case 'grid': {
+          const gw = b.widths.map(function (p) { return Math.round(CONTENT_W * p / 100); });
+          const NM = { top: 0, bottom: 0, left: 0, right: 0 };
+          push(table(b.rows.map(function (row) {
+            return new D.TableRow({ cantSplit: true, children: row.map(function (c, ci) {
+              return cell([para(c || [], { align: 'left', indent: false, size: b.size, before: 0, after: b.after })], gw[ci], { margins: NM });
+            }) });
+          }), gw));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 0, line: 120 } }));
+          break;
+        }
         case 'table': {
           const total = CONTENT_W;
           const widths = (b.widths || []).map(function (p) { return Math.round(total * p / 100); });

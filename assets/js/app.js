@@ -70,7 +70,7 @@
   const st = {
     settings: mergeSettings(U.store.get('settings', null)),
     work: U.store.get('work', {}),            // dữ liệu đang soạn theo từng biểu mẫu
-    tplId: U.store.get('lastTpl', 'M02'),
+    tplId: 'M01',                             // mở trang mới luôn vào mẫu M01
     clean: U.store.get('clean', true),
     zoom: 'fit',
     customs: U.store.get('customs', []),      // biểu mẫu Word tự thêm (metadata)
