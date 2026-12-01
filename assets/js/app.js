@@ -30,6 +30,7 @@
     canCu1115: 'Công văn số 1115/HLTTQG-QLHL ngày 26/11/2026 của Trung tâm Huấn luyện thể thao quốc gia về việc các điều kiện đảm bảo khi tiếp nhận VĐV địa phương gửi tập huấn tại Trung tâm Huấn luyện thể thao quốc gia',
     lienHe: 'ông Phạm Tấn Kiệt, Phó trưởng phòng Quản lý huấn luyện và Công tác chính trị (SĐT: 037.955.0647)',
     // Hợp đồng lao động
+    maQHNS: '1058908',
     khHD: 'HĐ-HLTTQG',
     hdDaiDien: 'Ông Phạm Thanh Tú', hdChucVu: 'Giám đốc', hdKyTen: 'Phạm Thanh Tú',
     hdDiaChi: 'Khu phố 33, Phường Linh Xuân, TP. Hồ Chí Minh',
@@ -153,6 +154,7 @@
       team: DATA.doiTuyen.concat(extrasOf('doituyen')),
       so: so.concat(DATA.trungTamTDTT, DATA.theThaoNganh, DATA.lienDoan, extrasOf('so'), extrasOf('trungtam'), extrasOf('nganh'), extrasOf('liendoan'), extrasOf('khac')),
       unit: DATA.tinhThanh.map(function (t) { return shortProvince(t.ten); }).concat(DATA.theThaoNganh, DATA.trungTamTDTT, extrasOf('trungtam'), extrasOf('nganh'), extrasOf('khac')),
+      phong: [st.settings.phongQLHL, st.settings.phongHCTH, st.settings.phongNN, st.settings.phongCTTB],
       ban: String(st.settings.bans || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean)
     };
   }
@@ -393,6 +395,7 @@
         input = document.createElement('input');
         input.type = 'text'; input.id = id; input.value = d[f.key] || '';
         if (listId) input.setAttribute('list', listId);
+        else if (typeof f.list === 'string') input.setAttribute('list', 'dl-' + f.list);
         input.dataset.ph = f.placeholder || '';
         input.placeholder = (f.auto && isEmpty(d[f.key]) && fd[f.key]) ? fd[f.key] : (f.placeholder || '');
         input.addEventListener('input', function () { onChange(f.key, input.value); });
@@ -1012,7 +1015,7 @@
         '<div class="row"><button class="btn sm primary" data-use="' + U.esc(t.id) + '">Soạn ngay</button>' +
         (t.custom
           ? '<button class="btn sm" data-cdl="' + U.esc(t.id) + '">Tải file gốc</button><button class="btn sm" data-crep="' + U.esc(t.id) + '">Thay file</button><button class="btn sm" data-cedit="' + U.esc(t.id) + '">Sửa</button><button class="btn sm danger" data-cdel="' + U.esc(t.id) + '">Xoá</button>'
-          : '<button class="btn sm" data-guide="' + U.esc(t.id) + '" title="File Word trắng kèm mã BM, số chỉ dẫn và trang Lưu ý">Tải mẫu trắng</button>') +
+          : (t.original ? '<button class="btn sm" data-orig="' + U.esc(t.id) + '" title="File Word gốc của mẫu (giữ nguyên định dạng)">Tải file Word gốc</button>' : '<button class="btn sm" data-guide="' + U.esc(t.id) + '" title="File Word trắng kèm mã BM, số chỉ dẫn và trang Lưu ý">Tải mẫu trắng</button>')) +
         '</div></article>';
     }).join('') : '<div class="empty">Không có biểu mẫu phù hợp.</div>';
   }
@@ -1101,7 +1104,7 @@
   const SETTINGS_UI = [
     { legend: 'Cơ quan ban hành', items: [['capTren', 'Cơ quan chủ quản (in hoa)'], ['donVi', 'Tên đơn vị (in hoa, xuống dòng bằng Enter)', 'textarea'], ['tenTrungTam', 'Tên đơn vị trong nội dung'], ['diaDanh', 'Địa danh ghi ngày tháng']] },
     { legend: 'Người ký công văn, tờ trình của Trung tâm', items: [['signer.quyenHan', 'Quyền hạn ký (VD: KT. GIÁM ĐỐC)'], ['signer.chucVu', 'Chức vụ'], ['signer.hoTen', 'Họ và tên']] },
-    { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng QL Nuôi dưỡng và YHTT (đầy đủ)'], ['phongNNNgan', 'Phòng QL Nuôi dưỡng và YHTT (trong nội dung)'], ['phongNNTat', 'Phòng QL Nuôi dưỡng và YHTT (khối ký)'], ['phongNNNoiNhan', 'Phòng QL Nuôi dưỡng và YHTT (nơi nhận)'], ['phongCTTB', 'Phòng QL Công trình, thiết bị (đầy đủ)'], ['phongCTTBTat', 'Phòng QL Công trình, thiết bị (khối ký)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
+    { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng QL Nuôi dưỡng và YHTT (đầy đủ)'], ['phongNNNgan', 'Phòng QL Nuôi dưỡng và YHTT (trong nội dung)'], ['phongNNTat', 'Phòng QL Nuôi dưỡng và YHTT (khối ký)'], ['phongNNNoiNhan', 'Phòng QL Nuôi dưỡng và YHTT (nơi nhận)'], ['phongCTTB', 'Phòng QL Công trình, thiết bị (đầy đủ)'], ['phongCTTBTat', 'Phòng QL Công trình, thiết bị (khối ký)'], ['maQHNS', 'Mã QHNS (mẫu Phòng QLCT,TB)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
     { legend: 'Ký hiệu văn bản', items: [['khCV', 'Công văn của Trung tâm'], ['khTTrTT', 'Tờ trình của Trung tâm'], ['khTTrBHL', 'Tờ trình của Ban huấn luyện'], ['khBC', 'Báo cáo của Ban huấn luyện'], ['khBB', 'Biên bản của Phòng']] },
     { legend: 'Nơi nhận — dòng Lưu', items: [['luu', 'Lưu (VD: VT, QLHL)'], ['nguoiSoan', 'Viết tắt tên người soạn (VD: NVA)'], ['soBanLuu', 'Số bản lưu (VD: 02)']] },
     { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm (QĐ 1584)', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (QĐ 282)', 'textarea'], ['canCu1115', 'Căn cứ điều kiện tiếp nhận VĐV địa phương (M14)', 'textarea'], ['lienHe', 'Người liên hệ hỗ trợ địa phương (M14)', 'textarea']] },
@@ -1276,6 +1279,14 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.use) { switchTemplate(b.dataset.use); selectTab('draft'); }
       if (b.dataset.guide) downloadBlank(b.dataset.guide);
+      if (b.dataset.orig) {
+        const t = getTpl(b.dataset.orig);
+        try {
+          const res = await fetch(t.original);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          U.download(await res.blob(), safeName(t.code + ' - ' + t.title) + '.docx');
+        } catch (e) { toast('Không tải được file gốc (' + e.message + ').', true); }
+      }
       const c = st.customs.find(function (x) { return x.id === (b.dataset.cdl || b.dataset.crep || b.dataset.cedit || b.dataset.cdel); });
       if (!c) return;
       if (b.dataset.cdl) { const blob = await U.files.get(c.fileKey); if (blob) U.download(blob, c.fileName || (safeName(c.title) + '.docx')); else toast('Không tìm thấy file.', true); }

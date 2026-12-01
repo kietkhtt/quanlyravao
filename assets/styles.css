@@ -246,6 +246,7 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 }
 .doc .page:last-child { margin-bottom: 0; }
 .doc table { border-collapse: collapse; width: 100%; }
+.doc .d-label { position: absolute; top: 10mm; right: 20mm; font-style: italic; font-size: 11pt; }
 .doc .d-code { position: absolute; top: 9mm; right: 20mm; border: 1px solid #000; font-weight: 700; font-size: 11pt; padding: 1pt 10pt; }
 .doc .d-head td { vertical-align: top; text-align: center; padding: 0 2pt; }
 .doc .d-head { width: calc(100% + 0.76cm); margin-left: -0.38cm; }

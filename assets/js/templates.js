@@ -917,6 +917,277 @@
     }
   });
 
+  /* ================= PHÒNG QUẢN LÝ CÔNG TRÌNH, THIẾT BỊ: QT01 – QT05 =================
+     (tách từ file "Mẫu biểu mới áp dụng từ 17-11"; file Word gốc từng mẫu nằm trong thư mục forms/qlct-tb) */
+  function orgQHNS(S) {
+    return { left: orgCenter(S), leftAfter: [{ text: 'Mã QHNS: ' + S.maQHNS }] };
+  }
+  function orgTTPhong(S, phong) {
+    return S.donVi.split('\n').map(function (t) { return { text: t }; }).concat([{ text: phong, b: true }]);
+  }
+  const fPerson = [
+    { key: 'ho_ten', label: 'Họ và tên người đề nghị', type: 'text', required: true, half: true },
+    { key: 'chuc_vu', label: 'Chức vụ', type: 'text', required: true, half: true },
+    { key: 'phong_ban', label: 'Phòng, Ban', type: 'text', required: true, list: 'phong' }
+  ];
+  function numCell(v) { const n = parseMoney(v); return n ? money(n) : (String(v || '').trim()); }
+  function sumOf(list, key) { return list.reduce(function (a, r) { return a + parseMoney(r[key]); }, 0); }
+  function personLines(list) {
+    if (!list.length) return [P(['1. Ông/Bà: ', F('', '…………………………'), '        Chức vụ: ', F('', '……………………')], { align: 'left', after: 2 })];
+    return list.map(function (p, i) { return P([(i + 1) + '. ' + (p.xung_ho || 'Ông/Bà') + ': ' + (p.ho_ten || '……………') + '        Chức vụ: ' + (p.chuc_vu || '……………')], { align: 'left', after: 2 }); });
+  }
+  const memberCols = [
+    { key: 'xung_ho', label: 'Ông/Bà', type: 'select', options: ['Ông', 'Bà'], w: 16 },
+    { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 44 },
+    { key: 'chuc_vu', label: 'Chức vụ', type: 'text', w: 40 }
+  ];
+
+  /* QT01 — Giấy đề xuất */
+  T.push({
+    id: 'QT01', code: 'QT01', category: 'Công trình, thiết bị', target: 'Các phòng, ban', approver: 'Ban Giám đốc',
+    title: 'Giấy đề xuất (mua sắm, sửa chữa…)', original: 'forms/qlct-tb/QT01-Giay-de-xuat.docx',
+    description: 'Mẫu QLCT,TB.QT01 — đề xuất Ban Giám đốc và Phòng Quản lý Công trình, thiết bị giải quyết công việc cụ thể (kèm bảng chi tiết).',
+    fields: [{ group: 'Người đề nghị' }].concat(fPerson, [
+      { group: 'Nội dung đề xuất' },
+      { key: 'ds', label: 'Chi tiết', type: 'people', required: true, columns: [
+        { key: 'noi_dung', label: 'Nội dung diễn giải', type: 'text', w: 100 },
+        { key: 'quy_cach', label: 'Quy cách', type: 'text', w: 34 },
+        { key: 'nuoc_sx', label: 'Nước sản xuất', type: 'text', w: 33 },
+        { key: 'dvt', label: 'ĐVT', type: 'text', w: 16 },
+        { key: 'so_luong', label: 'Số lượng', type: 'text', w: 17 },
+        { key: 'ghi_chu', label: 'Ghi chú', type: 'text', w: 0, wide: true }
+      ] },
+      { key: 'ly_do', label: 'Lý do đề nghị', type: 'textarea', required: true },
+      { group: 'Ngày' }, fNgay('Ngày đề xuất')
+    ]),
+    sample: { ho_ten: 'Nguyễn Văn A', chuc_vu: 'Chuyên viên', phong_ban: 'Phòng Quản lý huấn luyện và Công tác chính trị', ds: [{ noi_dung: 'Sửa máy lạnh phòng làm việc', quy_cach: '1,5 HP', nuoc_sx: 'Việt Nam', dvt: 'Cái', so_luong: '1' }], ly_do: 'Máy lạnh hư, không hoạt động.' },
+    fileName: function (d) { return 'Giay de xuat - ' + (d.phong_ban || ''); },
+    build: function (d, S) {
+      const list = people(d);
+      const blocks = [
+        M.title('GIẤY ĐỀ XUẤT', [], { before: 6 }),
+        M.kinhGui([['- Ban Giám đốc ' + S.tenTrungTam + ';'], ['- ' + S.phongCTTB + '.']]),
+        P(['- Tôi tên là: ', F(d.ho_ten), '        Chức vụ: ', F(d.chuc_vu)], { align: 'left' }),
+        P(['- Phòng, Ban: ', F(d.phong_ban)], { align: 'left' }),
+        P(['- Nay tôi làm giấy đề nghị kính chuyển Ban Giám đốc ' + S.tenTrungTam + ' và các đơn vị phòng ban chức năng xem xét và giải quyết một số công việc cụ thể sau:']),
+        M.table({ head: [[{ text: 'Số TT' }, { text: 'Nội dung diễn giải' }, { text: 'Quy cách' }, { text: 'Nước sản xuất' }, { text: 'ĐVT' }, { text: 'Số lượng' }, { text: 'Ghi chú' }]],
+          widths: [7, 33, 14, 13, 8, 10, 15], align: ['center', 'left', 'left', 'left', 'center', 'center', 'left'], size: 12,
+          rows: list.length ? list.map(function (r, i) { return [String(i + 1), r.noi_dung || '', r.quy_cach || '', r.nuoc_sx || '', r.dvt || '', r.so_luong || '', r.ghi_chu || '']; }) : emptyRows(5, 7) }),
+        P(['Lý do đề nghị: ', Fd(d.ly_do, '…………………………………………………'), '.']),
+        M.sign([[cell('BAN GIÁM ĐỐC'), cell('PHÒNG, BAN QUẢN LÝ'), cell(S.phongCTTBTat), { pre: placeDate(d, S), lines: ['NGƯỜI ĐỀ NGHỊ'], sub: ['(Ký và ghi rõ họ tên)'], name: [d.ho_ten || ' '] }]])
+      ];
+      return { formLabel: 'Mẫu QLCT,TB.QT01', header: orgQHNS(S), blocks: blocks, notes: [] };
+    }
+  });
+
+  /* QT02 — Bảng dự trù kinh phí */
+  T.push({
+    id: 'QT02', code: 'QT02', category: 'Công trình, thiết bị', target: 'Các phòng, ban', approver: 'Giám đốc, Kế toán trưởng',
+    title: 'Bảng dự trù kinh phí', original: 'forms/qlct-tb/QT02-Bang-du-tru-kinh-phi.docx',
+    description: 'Mẫu QLCT,TB.QT02 — đề nghị Ban Giám đốc, Kế toán trưởng phê duyệt dự trù kinh phí; tự tính thành tiền, tổng cộng và đọc số tiền bằng chữ.',
+    fields: [{ group: 'Người lập' }].concat(fPerson, [
+      { group: 'Nội dung dự trù' },
+      { key: 'noi_dung_de_nghi', label: 'Nội dung đề nghị cấp kinh phí', type: 'textarea', required: true },
+      { key: 'ds', label: 'Chi tiết dự trù', type: 'people', required: true, columns: [
+        { key: 'noi_dung', label: 'Nội dung thực hiện', type: 'text', w: 100 },
+        { key: 'don_gia', label: 'Đơn giá (đồng)', type: 'text', w: 50 },
+        { key: 'so_luong', label: 'Số lượng', type: 'text', w: 50 }
+      ], help: 'Thành tiền = Đơn giá x Số lượng; phần mềm tự cộng và đọc bằng chữ.' },
+      { group: 'Ngày' }, fNgay('Ngày lập')
+    ]),
+    sample: { ho_ten: 'Nguyễn Văn A', chuc_vu: 'Chuyên viên', phong_ban: 'Phòng Quản lý huấn luyện và Công tác chính trị', noi_dung_de_nghi: 'Mua văn phòng phẩm phục vụ công tác quản lý huấn luyện', ds: [{ noi_dung: 'Giấy A4', don_gia: '75000', so_luong: '10' }, { noi_dung: 'Mực in', don_gia: '350000', so_luong: '2' }] },
+    fileName: function (d) { return 'Bang du tru kinh phi - ' + (d.phong_ban || ''); },
+    build: function (d, S) {
+      const list = people(d);
+      let total = 0;
+      const rows = list.map(function (r, i) {
+        const tt = parseMoney(r.don_gia) * (Number(String(r.so_luong || '').replace(',', '.')) || 0);
+        total += tt;
+        return [String(i + 1), r.noi_dung || '', numCell(r.don_gia), r.so_luong || '', tt ? money(tt) : ''];
+      });
+      rows.push(['', [{ text: 'Tổng cộng kinh phí dự trù', b: true }], '', '', [{ text: total ? money(total) : '', b: true }]]);
+      const blocks = [
+        M.title('BẢNG DỰ TRÙ KINH PHÍ', [], { before: 6 }),
+        M.kinhGui([['Ban Giám đốc ' + S.tenTrungTam + '.']]),
+        P(['- Tôi tên là: ', F(d.ho_ten), '        Chức vụ: ', F(d.chuc_vu)], { align: 'left' }),
+        P(['- Phòng, ban: ', F(d.phong_ban)], { align: 'left' }),
+        P(['- Nội dung đề nghị cấp kinh phí: ', Fd(d.noi_dung_de_nghi), '.']),
+        P(['- Để phục vụ cho công tác của Phòng, ban, kính đề nghị Ban Giám đốc, Kế toán trưởng xem xét phê duyệt dự trù kinh phí thực hiện như sau:']),
+        M.table({ head: [[{ text: 'Số TT' }, { text: 'Nội dung thực hiện' }, { text: 'Đơn giá' }, { text: 'Số lượng' }, { text: 'Thành tiền (đồng)' }]],
+          widths: [8, 44, 16, 12, 20], align: ['center', 'left', 'right', 'center', 'right'], size: 12, rows: list.length ? rows : emptyRows(5, 5) }),
+        P(['Bằng chữ: ', total ? soThanhChu(total) + '.' : F('', '…………………………………………………')]),
+        M.sign([[{ lines: ['GIÁM ĐỐC'] }, cell(S.phongCTTBTat), cell('KẾ TOÁN TRƯỞNG'), { pre: placeDate(d, S), lines: ['NGƯỜI LẬP'], sub: ['(Ký và ghi rõ họ tên)'], name: [d.ho_ten || ' '] }]])
+      ];
+      return { formLabel: 'Mẫu QLCT,TB.QT02', header: orgQHNS(S), blocks: blocks, notes: [] };
+    }
+  });
+
+  /* QT03 — Biên bản giao nhận tài sản cố định */
+  T.push({
+    id: 'QT03', code: 'QT03', category: 'Công trình, thiết bị', target: 'Phòng QLCT,TB', approver: 'Đại diện hai bên ký',
+    title: 'Biên bản giao nhận tài sản cố định', original: 'forms/qlct-tb/QT03-Bien-ban-giao-nhan-TSCD.docx',
+    description: 'Mẫu QLCT,TB.QT03 — giao nhận tài sản cố định theo hợp đồng mua bán; kèm bảng tài sản và dụng cụ, phụ tùng kèm theo.',
+    fields: [
+      { group: 'Căn cứ' },
+      { key: 'can_cu_de_xuat', label: 'Căn cứ theo đề xuất, tờ trình (ghi rõ)', type: 'text', placeholder: 'VD: Giấy đề xuất ngày … của Phòng …' },
+      { key: 'so_hd', label: 'Số hợp đồng mua bán', type: 'docno', suffix: '/HĐMB', required: true, half: true, placeholder: 'VD: 12' },
+      { key: 'ngay_hd', label: 'Ngày hợp đồng', type: 'date', required: true, half: true },
+      { group: 'Đại diện bên A (Trung tâm)' },
+      { key: 'ben_a', label: 'Thành viên bên A', type: 'people', required: true, columns: memberCols },
+      { group: 'Đại diện bên B' },
+      { key: 'ten_ben_b', label: 'Tên đơn vị bên B', type: 'text', required: true },
+      { key: 'ben_b', label: 'Thành viên bên B', type: 'people', required: true, columns: memberCols },
+      { group: 'Tài sản giao nhận' },
+      { key: 'ds', label: 'Tài sản cố định', type: 'people', required: true, columns: [
+        { key: 'ten', label: 'Tên, ký hiệu, quy cách, số hiệu, nước SX, năm SX', type: 'text', w: 100 },
+        { key: 'nam_sd', label: 'Năm đưa vào sử dụng', type: 'text', w: 25 },
+        { key: 'cong_suat', label: 'Công suất (diện tích)', type: 'text', w: 25 },
+        { key: 'nguyen_gia', label: 'Nguyên giá (đồng)', type: 'text', w: 25 },
+        { key: 'ghi_chu', label: 'Ghi chú', type: 'text', w: 25 }
+      ] },
+      { key: 'phu_tung', label: 'Dụng cụ, phụ tùng kèm theo', type: 'people', columns: [
+        { key: 'ten', label: 'Tên, quy cách dụng cụ, phụ tùng', type: 'text', w: 100 },
+        { key: 'dvt', label: 'Đơn vị tính', type: 'text', w: 33 },
+        { key: 'so_luong', label: 'Số lượng', type: 'text', w: 33 },
+        { key: 'gia_tri', label: 'Giá trị (đồng)', type: 'text', w: 34 }
+      ] },
+      { group: 'Thành viên bên A tham gia' },
+      { key: 'tv_qlct', label: 'Phòng QLCT, TB', type: 'text', half: true },
+      { key: 'tv_ketoan', label: 'Kế toán vật tư, tài sản', type: 'text', half: true },
+      { key: 'tv_thukho', label: 'Thủ kho', type: 'text', half: true },
+      { key: 'tv_dvsd', label: 'Đơn vị sử dụng', type: 'text', half: true },
+      fNgay('Ngày giao nhận')
+    ],
+    sample: { so_hd: '12', ten_ben_b: 'Công ty TNHH Thiết bị thể thao ABC', ben_a: [{ xung_ho: 'Bà', ho_ten: 'Nguyễn Thị A', chuc_vu: 'Trưởng phòng QLCT, TB' }], ben_b: [{ xung_ho: 'Ông', ho_ten: 'Trần Văn B', chuc_vu: 'Giám đốc' }], ds: [{ ten: 'Máy chạy bộ XYZ, Hàn Quốc, 2026', nam_sd: '2026', cong_suat: '3 HP', nguyen_gia: '85000000' }] },
+    fileName: function (d) { return 'Bien ban giao nhan TSCD - ' + (d.ten_ben_b || ''); },
+    build: function (d, S) {
+      const ts = people(d), pt = people(d, 'phu_tung');
+      const ngay = U.parseISO(d.ngay_vb);
+      const blocks = [
+        M.title('BIÊN BẢN GIAO NHẬN TÀI SẢN CỐ ĐỊNH', [[{ text: ngay ? 'Ngày ' + U.dayStr(ngay) + ' tháng ' + U.monthStr(ngay) + ' năm ' + ngay.getFullYear() : 'Ngày … tháng … năm ……', b: false, i: true }]], { before: 6 }),
+        P(['- Căn cứ theo đề xuất, tờ trình của ', F(d.can_cu_de_xuat, '…………………………………'), ';']),
+        P(['- Căn cứ theo hợp đồng mua bán số: ', docNo(d.so_hd, '/HĐMB'), ' ', FD(d.ngay_hd), ';']),
+        P(['- Căn cứ tình hình thực hiện bàn giao.']),
+        P([B('ĐẠI DIỆN BÊN A: ' + U.upper(S.tenTrungTam))], { align: 'left', keepNext: true })
+      ].concat(personLines(people(d, 'ben_a'))).concat([
+        P([B('ĐẠI DIỆN BÊN B: '), { text: d.ten_ben_b ? U.upper(d.ten_ben_b) : '…………………………………', b: true, miss: !d.ten_ben_b }], { align: 'left', keepNext: true, before: 4 })
+      ]).concat(personLines(people(d, 'ben_b')));
+      const rows = ts.map(function (r, i) { return [String(i + 1), r.ten || '', r.nam_sd || '', r.cong_suat || '', numCell(r.nguyen_gia), r.ghi_chu || '']; });
+      const tong = sumOf(ts, 'nguyen_gia');
+      blocks.push(M.table({ head: [[{ text: 'Số TT' }, { text: 'Tên, ký hiệu quy cách (cấp hạng), số hiệu, nước SX, năm SX' }, { text: 'Năm đưa vào sử dụng' }, { text: 'Công suất (diện tích)' }, { text: 'Nguyên giá' }, { text: 'Ghi chú' }], [{ text: 'A' }, { text: 'B' }, { text: '1' }, { text: '2' }, { text: '3' }, { text: 'C' }]],
+        widths: [8, 38, 13, 13, 15, 13], align: ['center', 'left', 'center', 'center', 'right', 'left'], size: 12,
+        rows: (ts.length ? rows : emptyRows(2, 6)).concat([['', [{ text: 'Cộng', b: true }], 'x', 'x', [{ text: tong ? money(tong) : '', b: true }], 'x']]) }));
+      blocks.push(M.center([B('DỤNG CỤ, PHỤ TÙNG KÈM THEO')], { keepNext: true, before: 4 }));
+      blocks.push(M.table({ head: [[{ text: 'Số TT' }, { text: 'Tên, quy cách dụng cụ, phụ tùng' }, { text: 'Đơn vị tính' }, { text: 'Số lượng' }, { text: 'Giá trị' }]],
+        widths: [8, 46, 14, 14, 18], align: ['center', 'left', 'center', 'center', 'right'], size: 12,
+        rows: pt.length ? pt.map(function (r, i) { return [String(i + 1), r.ten || '', r.dvt || '', r.so_luong || '', numCell(r.gia_tri)]; }) : emptyRows(2, 5) }));
+      blocks.push(M.sign([[cell('ĐẠI DIỆN BÊN A'), cell('ĐẠI DIỆN BÊN B')]]));
+      blocks.push(P([B('Các thành viên bên A tham gia')], { align: 'left', indent: false, keepNext: true }),
+        P(['- Phòng QLCT, TB: ', F(d.tv_qlct, '…………………………')], { align: 'left', indent: false, after: 2 }),
+        P(['- Kế toán vật tư, tài sản: ', F(d.tv_ketoan, '…………………………')], { align: 'left', indent: false, after: 2 }),
+        P(['- Thủ kho: ', F(d.tv_thukho, '…………………………')], { align: 'left', indent: false, after: 2 }),
+        P(['- Đơn vị sử dụng: ', F(d.tv_dvsd, '…………………………')], { align: 'left', indent: false, after: 2 }));
+      return { formLabel: 'Mẫu số: QLCT,TB.03', header: Object.assign(orgQHNS(S), { date: placeDate(d, S) }), blocks: blocks, notes: [] };
+    }
+  });
+
+  /* QT04 — Phiếu đề nghị điều chuyển tài sản */
+  T.push({
+    id: 'QT04', code: 'QT04', category: 'Công trình, thiết bị', target: 'Các phòng, ban', approver: 'Trưởng bộ phận',
+    title: 'Phiếu đề nghị điều chuyển tài sản', original: 'forms/qlct-tb/QT04-Phieu-de-nghi-dieu-chuyen-tai-san.docx',
+    description: 'Phòng, ban đề nghị Phòng Quản lý Công trình, thiết bị điều chuyển tài sản.',
+    fields: [
+      { key: 'phong', label: 'Phòng/Ban đề nghị (VD: Quản lý huấn luyện và Công tác chính trị)', type: 'text', required: true },
+      { key: 'ds', label: 'Tài sản cần điều chuyển', type: 'people', required: true, columns: [
+        { key: 'ten', label: 'Tên thiết bị cần điều chuyển', type: 'text', w: 100 },
+        { key: 'so_phong', label: 'Số phòng có tài sản', type: 'text', w: 50 },
+        { key: 'tinh_trang', label: 'Tình trạng tài sản', type: 'text', w: 50 }
+      ] },
+      { key: 'thoi_han', label: 'Yêu cầu về thời gian hoàn thành', type: 'text', required: true },
+      { key: 'nguoi_de_nghi', label: 'Người đề nghị', type: 'text', half: true },
+      { key: 'truong_bp', label: 'Trưởng bộ phận', type: 'text', half: true },
+      fNgay('Ngày đề nghị')
+    ],
+    sample: { phong: 'Quản lý huấn luyện và Công tác chính trị', ds: [{ ten: 'Bàn làm việc', so_phong: 'P.201', tinh_trang: 'Còn sử dụng tốt' }], thoi_han: 'Trước ngày 15/12/2026' },
+    fileName: function (d) { return 'Phieu de nghi dieu chuyen tai san - ' + (d.phong || ''); },
+    build: function (d, S) {
+      const list = people(d);
+      const ph = d.phong ? 'PHÒNG ' + U.upper(d.phong.replace(/^phòng\s+/i, '')) : 'PHÒNG ………………';
+      const blocks = [
+        M.title('PHIẾU ĐỀ NGHỊ ĐIỀU CHUYỂN TÀI SẢN', [], { before: 12 }),
+        M.kinhGui([[S.phongCTTB + '.']]),
+        P([{ text: ph, miss: !d.phong }, ' đề nghị được điều chuyển tài sản sau:']),
+        M.table({ head: [[{ text: 'Số TT' }, { text: 'Tên thiết bị cần điều chuyển' }, { text: 'Số của phòng có tài sản cần điều chuyển' }, { text: 'Tình trạng tài sản' }]],
+          widths: [9, 41, 25, 25], align: ['center', 'left', 'center', 'left'], size: 12,
+          rows: list.length ? list.map(function (r, i) { return [String(i + 1), r.ten || '', r.so_phong || '', r.tinh_trang || '']; }) : emptyRows(4, 4) }),
+        P(['Yêu cầu về thời gian hoàn thành: ', Fd(d.thoi_han, '……………………'), '.']),
+        M.sign([[cell('TRƯỞNG BỘ PHẬN', d.truong_bp || ' '), cell('NGƯỜI ĐỀ NGHỊ', d.nguoi_de_nghi || ' ')]])
+      ];
+      return { header: { left: orgTTPhong(S, ph), date: placeDate(d, S) }, blocks: blocks, notes: [] };
+    }
+  });
+
+  /* QT05 — Biên bản điều chuyển tài sản */
+  T.push({
+    id: 'QT05', code: 'QT05', category: 'Công trình, thiết bị', target: 'Phòng QLCT,TB', approver: 'Bên giao, bên nhận, Phòng QLCT,TB',
+    title: 'Biên bản điều chuyển tài sản', original: 'forms/qlct-tb/QT05-Bien-ban-dieu-chuyen-tai-san.docx',
+    description: 'Phòng Quản lý Công trình, thiết bị lập biên bản điều chuyển vật tư, thiết bị giữa các đơn vị.',
+    fields: [
+      { group: 'Bên giao' },
+      { key: 'ben_giao', label: 'Đơn vị giao', type: 'text', required: true },
+      { key: 'tv_giao', label: 'Đại diện bên giao', type: 'people', required: true, columns: memberCols },
+      { group: 'Bên nhận' },
+      { key: 'ben_nhan', label: 'Đơn vị nhận', type: 'text', required: true },
+      { key: 'tv_nhan', label: 'Đại diện bên nhận', type: 'people', required: true, columns: memberCols },
+      { group: 'Vật tư, thiết bị' },
+      { key: 'ds', label: 'Danh mục', type: 'people', required: true, columns: [
+        { key: 'ten', label: 'Tên vật tư, thiết bị', type: 'text', w: 60 },
+        { key: 'ma_so', label: 'Mã số, tính năng, kỹ thuật', type: 'text', w: 40 },
+        { key: 'dvt', label: 'ĐVT', type: 'text', w: 20 },
+        { key: 'sl', label: 'SL', type: 'text', w: 20 },
+        { key: 'tinh_trang', label: 'Tình trạng', type: 'text', w: 30 },
+        { key: 'bao_hanh', label: 'Bảo hành', type: 'text', w: 15 },
+        { key: 'ghi_chu', label: 'Ghi chú', type: 'text', w: 15 }
+      ] },
+      { key: 'bang_chu', label: 'Bằng chữ (tổng cộng)', type: 'text', placeholder: 'VD: Năm (05) cái' },
+      { key: 'yeu_cau', label: 'Các yêu cầu về thiết bị (mỗi dòng một ý)', type: 'textarea', default: 'Thiết bị đảm bảo' },
+      { key: 'tinh_trang_bg', label: 'Tình trạng bàn giao, nghiệm thu', type: 'text', default: 'Thiết bị đáp ứng các yêu cầu trên' },
+      { key: 'so_ban', label: 'Số bản lập', type: 'text', default: '04', half: true },
+      fNgay('Ngày điều chuyển')
+    ],
+    sample: { ben_giao: 'Phòng Quản lý huấn luyện và Công tác chính trị', tv_giao: [{ xung_ho: 'Ông', ho_ten: 'Nguyễn Văn A', chuc_vu: 'Chuyên viên' }], ben_nhan: 'Phòng Hành chính - Tổng hợp', tv_nhan: [{ xung_ho: 'Bà', ho_ten: 'Trần Thị B', chuc_vu: 'Chuyên viên' }], ds: [{ ten: 'Máy in', ma_so: 'Canon LBP 2900', dvt: 'Cái', sl: '1', tinh_trang: 'Hoạt động tốt' }] },
+    fileName: function (d) { return 'Bien ban dieu chuyen tai san'; },
+    build: function (d, S) {
+      const list = people(d);
+      const yc = String(d.yeu_cau || '').split('\n').map(function (s) { return endDot(s); }).filter(Boolean);
+      const tongSL = list.reduce(function (a, r) { return a + (Number(String(r.sl || '').replace(',', '.')) || 0); }, 0);
+      const blocks = [
+        M.title('BIÊN BẢN ĐIỀU CHUYỂN TÀI SẢN', [], { before: 12 }),
+        P(['Hôm nay, ', FD(d.ngay_vb), ', tại ' + S.tenTrungTam + ', chúng tôi gồm:']),
+        P([B('1. BÊN GIAO: '), { text: d.ben_giao || '……………………………', b: true, miss: !d.ben_giao }], { align: 'left', keepNext: true })
+      ].concat(personLines(people(d, 'tv_giao')).map(function (p) { p.runs[0].text = p.runs[0].text.replace(/^\d+\. /, ''); return p; }))
+        .concat([P([B('2. BÊN NHẬN: '), { text: d.ben_nhan || '……………………………', b: true, miss: !d.ben_nhan }], { align: 'left', keepNext: true, before: 4 })])
+        .concat(personLines(people(d, 'tv_nhan')).map(function (p) { p.runs[0].text = p.runs[0].text.replace(/^\d+\. /, ''); return p; }))
+        .concat([
+          P(['Tiến hành kiểm tra và giao nhận thiết bị sau:'], { before: 4 }),
+          M.table({ head: [[{ text: 'Số TT' }, { text: 'Tên vật tư, thiết bị' }, { text: 'Mã số, tính năng, kỹ thuật' }, { text: 'ĐVT' }, { text: 'SL' }, { text: 'Tình trạng thiết bị dụng cụ' }, { text: 'Bảo hành' }, { text: 'Ghi chú' }]],
+            widths: [7, 21, 18, 8, 7, 17, 11, 11], align: ['center', 'left', 'left', 'center', 'center', 'left', 'center', 'left'], size: 11,
+            rows: (list.length ? list.map(function (r, i) { return [String(i + 1), r.ten || '', r.ma_so || '', r.dvt || '', r.sl || '', r.tinh_trang || '', r.bao_hanh || '', r.ghi_chu || '']; }) : emptyRows(5, 8))
+              .concat([['', [{ text: 'TỔNG CỘNG', b: true }], '', '', [{ text: tongSL ? String(tongSL) : '', b: true }], '', '', '']]) }),
+          P(['Bằng chữ: ', F(d.bang_chu, '…………………………………………………')]),
+          P(['- Các yêu cầu về thiết bị:'], { after: 2 })
+        ]);
+      yc.forEach(function (s) { blocks.push(P(['+ ' + s + ';'], { after: 2 })); });
+      blocks.push(
+        P(['- Tình trạng bàn giao, nghiệm thu: ', Fd(d.tinh_trang_bg), ';']),
+        P(['- Các bên cùng thống nhất với nội dung trên.']),
+        P(['Biên bản điều chuyển vật tư, thiết bị được lập thành ', F(d.so_ban, '04'), ' bản có giá trị như nhau.']),
+        M.sign([[cell('BÊN GIAO'), cell('BÊN NHẬN BÀN GIAO'), cell(S.phongCTTBTat)]])
+      );
+      return { header: { left: orgTTPhong(S, 'PHÒNG QUẢN LÝ CT, TB'), date: placeDate(d, S) }, blocks: blocks, notes: [] };
+    }
+  });
+
   /* ================= HỢP ĐỒNG LAO ĐỘNG: HĐ M1 – M8 ================= */
   // Đọc số tiền thành chữ (VD 14300000 -> "Mười bốn triệu ba trăm nghìn đồng")
   function soThanhChu(n) {

@@ -182,11 +182,13 @@
       if (b.t === 'sign') {
         return Object.assign({}, b, { rows: b.rows.map(function (row) {
           const w = CONTENT_PT / row.length - 8;
+          const fs = row.length >= 4 ? 11.5 : 13; // 4 người ký: thu nhỏ chữ chức danh
           return row.map(function (c) {
             if (!c) return c;
             return Object.assign({}, c, {
-              lines: (c.lines || []).map(function (l) { return applyBreaks(l, w, 13, true, false, clean); }),
-              sub: c.sub ? applyBreaks(c.sub, w, 13, false, true, clean) : c.sub,
+              fs: fs,
+              lines: (c.lines || []).map(function (l) { return applyBreaks(l, w, fs, true, false, clean); }),
+              sub: c.sub ? applyBreaks(c.sub, w, fs - 1, false, true, clean) : c.sub,
               name: c.name ? applyBreaks(c.name, w, 14, true, false, clean) : c.name
             });
           });
@@ -241,7 +243,7 @@
         (h.vv ? '<div class="d-vv">' + runsHTML(h.vv, clean) + '</div>' : '');
     }
     return '<table class="d-head"><tr>' +
-      '<td class="l">' + left + '<div class="d-rule s"></div></td>' +
+      '<td class="l">' + left + '<div class="d-rule s"></div>' + (h.leftAfter || []).map(function (l) { return '<div class="d-org' + (l.b ? ' b' : '') + '">' + U.esc(l.text) + '</div>'; }).join('') + '</td>' +
       '<td class="r"><div class="d-qh">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</div><div class="d-tn">Độc lập - Tự do - Hạnh phúc</div><div class="d-rule m"></div></td>' +
       '</tr>' + ((numberRow || h.date) ? '<tr><td class="l">' + numberRow + '</td><td class="r">' + (h.date ? '<div class="d-date">' + runsHTML(h.date, clean) + '</div>' : '') + '</td></tr>' : '') +
       '</table>';
@@ -280,7 +282,8 @@
     const clean = !!opts.clean;
     doc = M.layout(doc, clean);
     const pages = [[]];
-    if (!clean && doc.formCode) pages[0].push('<div class="d-code">' + U.esc(doc.formCode) + '<sup>(1)</sup></div>');
+    if (doc.formLabel) pages[0].push('<div class="d-label">' + U.esc(doc.formLabel) + '</div>');
+    else if (!clean && doc.formCode) pages[0].push('<div class="d-code">' + U.esc(doc.formCode) + '<sup>(1)</sup></div>');
     if (doc.header) pages[0].push(headerHTML(doc.header, clean));
     const blocks = doc.blocks.slice();
     if (!clean && doc.notes && doc.notes.length) { blocks.push(M.pageBreak()); blocks.push(M.notes(doc.notes)); }
@@ -316,8 +319,9 @@
               let s = '';
               if (c) {
                 if (c.pre) s += '<div class="d-pre">' + runsHTML(c.pre, clean) + '</div>';
-                (c.lines || []).forEach(function (l) { s += '<div class="d-st">' + runsHTML(l, clean) + '</div>'; });
-                if (c.sub) s += '<div class="d-sub">' + runsHTML(c.sub, clean) + '</div>';
+                const fz = c.fs && c.fs !== 13 ? ' style="font-size:' + c.fs + 'pt"' : '';
+                (c.lines || []).forEach(function (l) { s += '<div class="d-st"' + fz + '>' + runsHTML(l, clean) + '</div>'; });
+                if (c.sub) s += '<div class="d-sub"' + (c.fs ? ' style="font-size:' + (c.fs - 1) + 'pt"' : '') + '>' + runsHTML(c.sub, clean) + '</div>';
               }
               return '<td ' + w + '>' + s + '</td>';
             }).join('') + '</tr><tr>' + row.map(function (c) {
@@ -432,7 +436,9 @@
     }
 
     // Ô mã biểu mẫu (chỉ bản hướng dẫn)
-    if (!clean && doc.formCode) {
+    if (doc.formLabel) {
+      push(para([{ text: doc.formLabel, i: true }], { align: 'right', indent: false, size: 11, after: 4 }));
+    } else if (!clean && doc.formCode) {
       push(new D.Table({
         rows: [new D.TableRow({ children: [cell([cpara([{ text: doc.formCode, b: true }, { text: '(1)', sup: true, b: true }], { size: 11, before: 2, after: 2 })], 2000, { borders: ALL })] })],
         width: { size: 2000, type: D.WidthType.DXA }, columnWidths: [2000], alignment: D.AlignmentType.RIGHT, borders: ALL
@@ -447,6 +453,7 @@
       const LW = 4250, RW = 5250, Z = { top: 0, bottom: 0, left: 0, right: 0 };
       const leftKids = h.left.map(function (l) { return cpara([{ text: l.text, b: !!l.b }], { size: 12 }); });
       leftKids.push(rule(1450));
+      (h.leftAfter || []).forEach(function (l) { leftKids.push(cpara([{ text: l.text, b: !!l.b }], { size: 12, before: 2 })); });
       const rightKids = [
         cpara([{ text: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', b: true }], { size: 12 }),
         cpara([{ text: 'Độc lập - Tự do - Hạnh phúc', b: true }], { size: 13 }),
@@ -553,8 +560,8 @@
       if (!c) return [new D.Paragraph({ children: [], keepNext: true })];
       const out = [];
       if (c.pre) out.push(cpara(c.pre, { size: 13, i: true, keepNext: true }));
-      (c.lines || []).forEach(function (l) { out.push(cpara(normRuns(l), { size: 13, b: true, keepNext: true })); });
-      if (c.sub) out.push(cpara(c.sub, { size: 13, i: true, keepNext: true }));
+      (c.lines || []).forEach(function (l) { out.push(cpara(normRuns(l), { size: c.fs || 13, b: true, keepNext: true })); });
+      if (c.sub) out.push(cpara(c.sub, { size: c.fs ? c.fs - 1 : 13, i: true, keepNext: true }));
       return out;
     }
     function signFootDocx(c, compact) {

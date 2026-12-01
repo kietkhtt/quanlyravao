@@ -41,7 +41,8 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 | 12 | M14 | Công văn phúc đáp gửi HLV, VĐV tập huấn |
 | 13 | M15 | Tờ trình thôi tập huấn gửi Cục (mẫu cũ, giữ lại) |
 | 14 | M16 | Biên bản nhắc nhở 17A / 17B (mẫu cũ, giữ lại) |
-| 15 | HĐ-M1 → HĐ-M8 | Hợp đồng lao động HLV (trẻ, trưởng trẻ, trưởng tuyển, tuyển) và VĐV (trẻ, tuyển, dưới 15 tuổi) |
+| 15 | QT01 → QT05 | Phòng QLCT,TB: Giấy đề xuất, Bảng dự trù kinh phí, Biên bản giao nhận TSCĐ, Phiếu đề nghị điều chuyển tài sản, Biên bản điều chuyển tài sản (kèm file Word gốc trong `forms/qlct-tb/`) |
+| 16 | HĐ-M1 → HĐ-M8 | Hợp đồng lao động HLV (trẻ, trưởng trẻ, trưởng tuyển, tuyển) và VĐV (trẻ, tuyển, dưới 15 tuổi) |
 
 ## Các lỗi của bản cũ đã khắc phục
 
