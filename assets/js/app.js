@@ -121,7 +121,7 @@
   }
 
   // Hộp thoại dùng chung. buttons: [{label, value, primary, danger}]
-  function dialog(html, buttons) {
+  function dialog(html, buttons, onOpen) {
     return new Promise(function (resolve) {
       const dlg = $('#dlg'), body = $('#dlg-body');
       body.innerHTML = html + '<div class="dlg-actions">' + buttons.map(function (b) {
@@ -131,6 +131,7 @@
       dlg.returnValue = 'cancel';
       dlg.addEventListener('close', done);
       dlg.showModal();
+      if (onOpen) onOpen(body);
       const first = body.querySelector('input,select,textarea') || body.querySelector('.btn.primary');
       if (first) first.focus();
     });
@@ -248,6 +249,7 @@
         '<button class="btn sm' + (t.place === 'ban' ? ' on' : '') + '" data-place="ban">Các Ban / địa điểm khác</button></div>';
     }
     meta.innerHTML = html;
+    $('#btn-batch').hidden = !t.contract;
     $$('[data-place]', meta).forEach(function (b) {
       b.addEventListener('click', function () {
         if (b.dataset.place !== t.place) switchTemplate(t.sibling, true);
@@ -740,10 +742,7 @@
       const base = t.fileName ? t.fileName(d) : t.title;
       const name = safeName(t.code + ' - ' + base + ' - ' + day) + (st.clean ? '' : ' (ban huong dan)') + '.docx';
       U.download(blob, name);
-      st.history.unshift({ id: U.uid('h'), at: U.nowStamp(), tplId: t.id, code: t.code, title: t.title, file: name, data: U.clone(data()) });
-      st.history = st.history.slice(0, 60);
-      U.store.set('history', st.history);
-      renderDraftsView();
+      addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, data: U.clone(data()) });
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
@@ -751,6 +750,13 @@
     } finally {
       btn.disabled = false; btn.innerHTML = old;
     }
+  }
+
+  function addHistory(h) {
+    st.history.unshift(Object.assign({ id: U.uid('h'), at: U.nowStamp() }, h));
+    st.history = st.history.slice(0, 60);
+    U.store.set('history', st.history);
+    renderDraftsView();
   }
 
   async function printDoc() {
@@ -1170,7 +1176,8 @@
       '<div class="sec"><h4>3. Số, ký hiệu và bản chính thức</h4><p>Mã M01, M02… chỉ dùng quản lý trong SOP. Để trống ô <b>Số văn bản</b> cho Văn thư cấp số. Chọn <b>Bản chính thức</b> để tự xoá mã biểu mẫu, các số chỉ dẫn (1), (2)… và trang Lưu ý.</p></div>' +
       '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
       '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +
-      '<div class="sec"><h4>6. Hỗ trợ</h4><p>Điện thoại: <a href="tel:0379550647"><b>037.955.0647</b></a> · Email: <a href="mailto:kietkhtt@gmail.com"><b>kietkhtt@gmail.com</b></a></p></div></div>',
+      '<div class="sec"><h4>6. Hợp đồng lao động hàng loạt</h4><p>Chọn một mẫu Hợp đồng lao động → bấm <b>“Tạo hàng loạt từ Excel”</b> → tải file Excel mẫu, điền mỗi người một dòng → tải file lên. Phần mềm tự chọn đúng mẫu HĐ-M1…M8 (theo vai trò, cấp đội, HLV trưởng, tuổi VĐV), kiểm tra thiếu thông tin và xuất 1 file .zip chứa toàn bộ hợp đồng kèm bảng danh sách.</p></div>' +
+      '<div class="sec"><h4>7. Hỗ trợ</h4><p>Điện thoại: <a href="tel:0379550647"><b>037.955.0647</b></a> · Email: <a href="mailto:kietkhtt@gmail.com"><b>kietkhtt@gmail.com</b></a></p></div></div>',
       [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
   }
 
@@ -1303,6 +1310,7 @@
     });
     $('#btn-add-contact').addEventListener('click', addContact);
     $('#btn-help').addEventListener('click', showHelp);
+    $('#btn-batch').addEventListener('click', function () { window.QLHL_BATCH.open(window.QLHL_APP); });
     $('#dlg').addEventListener('change', function (e) {
       if (e.target.id === 'c-file') { const n = $('#c-multi-note'); if (n) n.hidden = e.target.files.length < 2; }
     });
@@ -1367,7 +1375,7 @@
     if (!window.docx) toast('Không tải được thư viện xuất Word. Kiểm tra thư mục vendor/.', true);
   }
   // Cho phép kiểm thử tự động
-  window.QLHL_APP = { st: st, getTpl: getTpl, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
+  window.QLHL_APP = { st: st, getTpl: getTpl, dialog: dialog, toast: toast, ensureDefaults: ensureDefaults, safeName: safeName, addHistory: addHistory, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
   void H;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

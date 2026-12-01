@@ -112,6 +112,96 @@
   M.runsText = runsText;
 
   /* =========================================================
+     0) CHIA DÒNG CÂN ĐỐI cho tiêu đề, khối ký, trích yếu
+        (đo độ rộng chữ thật; tránh 1–2 chữ rơi xuống dòng riêng)
+     ========================================================= */
+  let ctx2d = null;
+  function measure(text, pt, bold, italic) {
+    if (!ctx2d) { try { ctx2d = document.createElement('canvas').getContext('2d'); } catch (e) { ctx2d = null; } }
+    if (!ctx2d) return text.length * pt * (bold ? 0.56 : 0.5);
+    ctx2d.font = (italic ? 'italic ' : '') + (bold ? 'bold ' : '') + pt + 'pt "Times New Roman", Times, "Liberation Serif", serif';
+    return ctx2d.measureText(text).width * 0.75; // px -> pt
+  }
+  // Trả về danh sách vị trí ký tự (trong chuỗi gộp) cần xuống dòng
+  function balancedBreaks(text, maxW, pt, bold, italic) {
+    const words = text.split(' ');
+    if (words.length < 2) return [];
+    const sp = measure(' ', pt, bold, italic);
+    const ws = words.map(function (w) { return measure(w, pt, bold, italic); });
+    const total = ws.reduce(function (a, b) { return a + b; }, 0) + sp * (words.length - 1);
+    if (total <= maxW) return [];
+    const k = Math.ceil(total / maxW);
+    function pack(target) {
+      const lines = [[0]]; let cur = ws[0];
+      for (let i = 1; i < words.length; i++) {
+        if (cur + sp + ws[i] <= target) { cur += sp + ws[i]; lines[lines.length - 1].push(i); }
+        else { lines.push([i]); cur = ws[i]; }
+      }
+      return lines;
+    }
+    let best = null;
+    for (let target = total / k; target <= maxW + 0.01; target += 2) {
+      const L = pack(target);
+      if (L.length <= k) { best = L; break; }
+    }
+    if (!best) best = pack(maxW);
+    // chuyển chỉ số từ -> vị trí ký tự (khoảng trắng trước từ đầu mỗi dòng)
+    const starts = []; let pos = 0;
+    words.forEach(function (w, i) { starts[i] = pos; pos += w.length + 1; });
+    return best.slice(1).map(function (line) { return starts[line[0]] - 1; });
+  }
+  // Áp dụng chỗ xuống dòng lên mảng run (thay khoảng trắng tại vị trí đó bằng "\n")
+  function applyBreaks(runs, maxW, pt, bold, italic, clean) {
+    runs = normRuns(runs);
+    if (runs.some(function (r) { return /\n/.test(r.text); })) return runs; // đã ngắt thủ công
+    const vis = runs.filter(function (r) { return !(clean && r.note); });
+    const text = vis.map(function (r) { return r.text; }).join('');
+    const brk = balancedBreaks(text, maxW, pt, bold, italic);
+    if (!brk.length) return runs;
+    let off = 0;
+    return runs.map(function (r) {
+      if (clean && r.note) return r;
+      const start = off; off += r.text.length;
+      let t = r.text;
+      brk.forEach(function (b) { if (b >= start && b < start + t.length && t[b - start] === ' ') t = t.slice(0, b - start) + '\n' + t.slice(b - start + 1); });
+      return t === r.text ? r : Object.assign({}, r, { text: t });
+    });
+  }
+  const CONTENT_PT = (PAGE.w - PAGE.left - PAGE.right) / 20; // 453,5 pt
+  M.layout = function (doc, clean) {
+    const d = Object.assign({}, doc);
+    if (doc.header) {
+      const h = Object.assign({}, doc.header);
+      if (h.vv) h.vv = applyBreaks(h.vv, 4250 / 20 - 6, 12, false, false, clean);
+      if (h.date) h.date = applyBreaks(h.date, 5250 / 20 - 6, 13, false, true, clean);
+      d.header = h;
+    }
+    d.blocks = doc.blocks.map(function (b) {
+      if (b.t === 'title') return Object.assign({}, b, { subs: b.subs.map(function (s) { return applyBreaks(s, CONTENT_PT - 30, 14, true, false, clean); }) });
+      if (b.t === 'apptitle') return Object.assign({}, b, { lines: b.lines.map(function (s) { return applyBreaks(s, CONTENT_PT - 30, 14, true, false, clean); }), sub: applyBreaks(b.sub, CONTENT_PT - 30, 13, false, true, clean) });
+      if (b.t === 'sign') {
+        return Object.assign({}, b, { rows: b.rows.map(function (row) {
+          const w = CONTENT_PT / row.length - 8;
+          return row.map(function (c) {
+            if (!c) return c;
+            return Object.assign({}, c, {
+              lines: (c.lines || []).map(function (l) { return applyBreaks(l, w, 13, true, false, clean); }),
+              sub: c.sub ? applyBreaks(c.sub, w, 13, false, true, clean) : c.sub,
+              name: c.name ? applyBreaks(c.name, w, 14, true, false, clean) : c.name
+            });
+          });
+        }) });
+      }
+      if (b.t === 'closing') {
+        const sg = b.signer;
+        return Object.assign({}, b, { signer: Object.assign({}, sg, { lines: (sg.lines || []).map(function (l) { return applyBreaks(l, (9071 - 4300) / 20 - 8, 13, true, false, clean); }) }) });
+      }
+      return b;
+    });
+    return d;
+  };
+
+  /* =========================================================
      1) BỘ DỰNG HTML (xem trước / in)
      ========================================================= */
   function runsHTML(runs, clean) {
@@ -188,6 +278,7 @@
 
   M.toHTML = function (doc, opts) {
     const clean = !!opts.clean;
+    doc = M.layout(doc, clean);
     const pages = [[]];
     if (!clean && doc.formCode) pages[0].push('<div class="d-code">' + U.esc(doc.formCode) + '<sup>(1)</sup></div>');
     if (doc.header) pages[0].push(headerHTML(doc.header, clean));
@@ -256,6 +347,7 @@
     const D = window.docx;
     if (!D) throw new Error('Chưa tải được thư viện xuất Word (vendor/docx.iife.js).');
     const clean = !!opts.clean;
+    doc = M.layout(doc, clean);
     const NONE = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
     const NOB = { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHorizontal: NONE, insideVertical: NONE };
     const LINE = { style: D.BorderStyle.SINGLE, size: 4, color: '000000' };

@@ -16,7 +16,8 @@ Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý 
 6. **Sao lưu / Khôi phục** (tab Bản nháp): chuyển dữ liệu giữa laptop và điện thoại.
 7. **Cài đặt**: người ký, tên phòng, ký hiệu văn bản, căn cứ pháp lý, danh sách các Ban.
 8. **Biểu mẫu → Tải lên file Word**: chọn hoặc kéo-thả **một hay nhiều** file .docx cùng lúc. File có trường dạng `{ho_ten}`, `{doi_tuyen}` thì phần mềm tự tạo ô nhập; file không có trường vẫn lưu để tải về dùng.
-9. Số Quyết định chỉ cần nhập phần số (VD `125`), ký hiệu `/QĐ-TDTTVN` có sẵn.
+9. **Hợp đồng lao động hàng loạt**: chọn mẫu Hợp đồng → “Tạo hàng loạt từ Excel” → tải file Excel mẫu, điền danh sách → tải lên → nhận file .zip (mỗi người 1 hợp đồng, tự chọn đúng mẫu HĐ-M1…M8, kèm bảng kết quả).
+9a. Số Quyết định chỉ cần nhập phần số (VD `125`), ký hiệu `/QĐ-TDTTVN` có sẵn.
 10. Đội tập huấn tại các Ban (Đà Lạt, Cần Thơ, Mũi Né): chọn trong danh sách; nơi khác chọn “Địa điểm khác” và tự điền.
 11. Tờ trình (BM.06–11) và báo cáo kết quả giải (BM.16) của Ban huấn luyện không ghi số.
 
