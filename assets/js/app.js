@@ -863,9 +863,13 @@
   async function loadSharedHistory() {
     if (!apiAvailable()) { sharedErr = 'Lịch sử chung chỉ có khi dùng bản trên mạng.'; renderSharedHistory(); return; }
     try {
-      const r = await fetch(STATS_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'recent' }), cache: 'no-store' });
+      const adm = !!st.adminPw;
+      const h = { 'Content-Type': 'application/json' }; if (adm) h['x-admin-password'] = st.adminPw;
+      const r = await fetch(STATS_API, { method: 'POST', headers: h, body: JSON.stringify({ action: adm ? 'list' : 'recent' }), cache: 'no-store' });
       const j = await r.json().catch(function () { return {}; });
+      if (adm && r.status === 401) { adminLogout(); return loadSharedHistory(); }
       if (!r.ok || !j.ok) throw new Error(j.error || 'Không tải được lịch sử chung.');
+      if (adm) { j.total = j.recs.length; j.recs = j.recs.slice(0, 300); }
       sharedHist = j; sharedErr = '';
     } catch (e) { sharedErr = e.message || 'Không kết nối được máy chủ.'; }
     renderSharedHistory();
@@ -877,10 +881,12 @@
     const pending = U.store.get('statsQueue', []).length;
     const ACT = { word: 'Xuất Word', 'in': 'In / PDF', loat: 'Hàng loạt' };
     const recs = sharedHist.recs || [];
+    const adm = !!st.adminPw;
     box.innerHTML = (pending ? '<p class="muted">Còn ' + pending + ' lượt trên máy này chưa gửi được lên máy chủ (sẽ tự gửi khi có mạng).</p>' : '') +
-      (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Biểu mẫu</th><th>Tên file</th><th>Hình thức</th></tr></thead><tbody>' +
+      (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Biểu mẫu</th><th>Tên file</th><th>Hình thức</th>' + (adm ? '<th></th>' : '') + '</tr></thead><tbody>' +
         recs.map(function (r, i) {
-          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td><td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc(r.f || '—') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td></tr>';
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td><td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc(r.f || '—') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td>' +
+            (adm ? '<td class="acts">' + (r.id ? '<button class="btn sm danger" data-sdel="' + i + '">Xoá</button>' : '') + '</td>' : '') + '</tr>';
         }).join('') + '</tbody></table></div>' + (sharedHist.total > recs.length ? '<p class="muted">Hiện ' + recs.length + '/' + sharedHist.total + ' lượt gần nhất. Xem đầy đủ ở “Thống kê (quản trị)”.</p>' : '')
         : '<div class="empty">Chưa có văn bản nào được xuất.</div>');
   }
@@ -1043,7 +1049,7 @@
       hl.innerHTML = '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Tên file</th><th>Người soạn</th><th></th></tr></thead><tbody>' +
         st.history.map(function (x, i) {
           const soan = x.soan || (x.data && x.data.nguoi_soan) || '';
-          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(x.at) + '</td><td>' + U.esc(x.file) + '</td><td>' + (soan ? U.esc(soan) : '<span class="muted">—</span>') + '</td><td class="acts"><button class="btn sm" data-hopen="' + x.id + '">Soạn lại</button></td></tr>';
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(x.at) + '</td><td>' + U.esc(x.file) + '</td><td>' + (soan ? U.esc(soan) : '<span class="muted">—</span>') + '</td><td class="acts"><button class="btn sm" data-hopen="' + x.id + '">Soạn lại</button>' + (canDelete() ? ' <button class="btn sm danger" data-hdel="' + x.id + '">Xoá</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>' + (canDelete() ? '<div style="margin-top:8px"><button class="btn sm danger" id="btn-clear-history">Xoá lịch sử</button></div>' : '');
     }
   }
@@ -1405,13 +1411,13 @@
       const j = await res.json().catch(function () { return {}; });
       if (!res.ok || !j.ok) { toast(j.error || 'Đăng nhập không thành công.', true); return; }
       st.adminPw = pw; try { sessionStorage.setItem('qlhl.adminPw', pw); } catch (e) { /* bỏ qua */ }
-      renderSettings(); renderDraftsView(); toast('Đã đăng nhập quản trị.');
+      renderSettings(); renderDraftsView(); loadSharedHistory(); toast('Đã đăng nhập quản trị.');
       return true;
     } catch (e) { toast('Không kết nối được máy chủ.', true); }
   }
   function adminLogout() {
     st.adminPw = null; try { sessionStorage.removeItem('qlhl.adminPw'); } catch (e) { /* bỏ qua */ }
-    renderSettings(); renderDraftsView(); toast('Đã đăng xuất quản trị.');
+    renderSettings(); renderDraftsView(); sharedHist = null; loadSharedHistory(); toast('Đã đăng xuất quản trị.');
   }
   async function saveCentral() {
     const s2 = U.clone(st.settings); delete s2.theme;
@@ -1660,7 +1666,20 @@
       if (b.dataset.dup) { const x = st.drafts.find(function (y) { return y.id === b.dataset.dup; }); if (x) { const c = U.clone(x); c.id = U.uid('d'); c.name = x.name + ' (bản sao)'; c.updatedAt = U.nowStamp(); st.drafts.unshift(c); U.store.set('drafts', st.drafts); renderDraftsView(); } }
       if (b.id === 'btn-stats') { openStats(); return; }
       if (b.id === 'btn-hist-reload') { flushStats(); loadSharedHistory(); return; }
-      if ((b.dataset.del || b.id === 'btn-clear-history') && !canDelete()) { toast('Chỉ quản trị viên được xoá. Đăng nhập quản trị ở tab Cài đặt.', true); return; }
+      if (b.dataset.sdel != null && b.dataset.sdel !== undefined && st.adminPw) {
+        const r0 = (sharedHist && sharedHist.recs || [])[+b.dataset.sdel]; if (!r0 || !r0.id) return;
+        const ok = await dialog('<h3>Xoá lượt này khỏi lịch sử chung?</h3><p>' + U.esc(fmtVN(r0.t) + ' — ' + (r0.s || '') + ' — ' + (r0.f || r0.ti || r0.m || '')) + '</p><p class="muted">Không khôi phục được.</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
+        if (ok !== 'ok') return;
+        try {
+          const r = await fetch(STATS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': st.adminPw }, body: JSON.stringify({ action: 'delete', ids: [r0.id] }) });
+          const j = await r.json().catch(function () { return {}; });
+          if (!r.ok || !j.ok) throw new Error(j.error || 'Không xoá được.');
+          sharedHist.recs = sharedHist.recs.filter(function (x) { return x !== r0; }); sharedHist.total = Math.max(0, (sharedHist.total || 1) - 1);
+          renderSharedHistory(); toast('Đã xoá.');
+        } catch (e) { toast(e.message, true); }
+        return;
+      }
+      if ((b.dataset.del || b.dataset.hdel || b.id === 'btn-clear-history') && !canDelete()) { toast('Chỉ quản trị viên được xoá. Đăng nhập quản trị ở tab Cài đặt.', true); return; }
       if (b.dataset.del) {
         const x = st.drafts.find(function (y) { return y.id === b.dataset.del; });
         const r = await dialog('<h3>Xoá bản nháp?</h3><p>“' + U.esc(x.name) + '”</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
@@ -1670,6 +1689,13 @@
         renderDraftsView();
       }
       if (b.dataset.hopen) { const x = st.history.find(function (y) { return y.id === b.dataset.hopen; }); if (x) { openData(x.tplId, x.data, null); toast('Đã mở lại dữ liệu của văn bản đã xuất.'); } }
+      if (b.dataset.hdel) {
+        const x = st.history.find(function (y) { return y.id === b.dataset.hdel; }); if (!x) return;
+        const ok = await dialog('<h3>Xoá dòng lịch sử này?</h3><p>' + U.esc(x.at + ' — ' + x.file) + '</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
+        if (ok !== 'ok') return;
+        st.history = st.history.filter(function (y) { return y !== x; }); U.store.set('history', st.history); renderDraftsView();
+        return;
+      }
       if (b.id === 'btn-clear-history') {
         const r = await dialog('<h3>Xoá toàn bộ lịch sử xuất văn bản?</h3>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
         if (r === 'ok') { st.history = []; U.store.set('history', st.history); renderDraftsView(); }
