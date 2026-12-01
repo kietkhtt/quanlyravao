@@ -1017,6 +1017,24 @@
     } catch (e) { toast('Không khôi phục được: ' + e.message, true); }
   }
 
+  /* ================= HƯỚNG DẪN SOP ================= */
+  function showHelp() {
+    const S = st.settings;
+    dialog('<div class="help"><h3>Hướng dẫn soạn thảo theo SOP – QLHL</h3>' +
+      '<div class="sec"><h4>1. Chọn đúng mẫu đơn nghỉ phép</h4><ul>' +
+      '<li><b>BM.QLHL.01</b> – VĐV nghỉ trên 03 ngày: Ban Giám đốc phê duyệt.</li>' +
+      '<li><b>BM.QLHL.02</b> – VĐV nghỉ 01 – 03 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
+      '<li><b>BM.QLHL.03</b> – HLV nghỉ 01 – 02 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
+      '<li><b>BM.QLHL.04</b> – HLV nghỉ từ 03 ngày: Ban Giám đốc phê duyệt.</li>' +
+      '</ul><p class="muted">Phần mềm tự tính số ngày và gợi ý chuyển đúng mẫu.</p></div>' +
+      '<div class="sec"><h4>2. Đội tập huấn tại Thủ Đức hay tại các Ban</h4><p>Đội tại các Ban dùng mẫu 07, 09, 11 (đội tại Thủ Đức dùng 06, 08, 10). Bấm nút <b>“Đội tập huấn tại”</b> để chuyển; nơi nhận và khối ký tự đổi từ ' + U.esc(S.phongNNNgan) + ' sang Ban Quản lý cơ sở.</p></div>' +
+      '<div class="sec"><h4>3. Số, ký hiệu và bản chính thức</h4><p>Mã BM.QLHL.xx chỉ dùng quản lý trong SOP. Để trống ô <b>Số văn bản</b> cho Văn thư cấp số. Chọn <b>Bản chính thức</b> để tự xoá mã biểu mẫu, các số chỉ dẫn (1), (2)… và trang Lưu ý.</p></div>' +
+      '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
+      '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +
+      '<div class="sec"><h4>6. Hỗ trợ</h4><p>Liên hệ: <a href="tel:0379550647"><b>037.955.0647</b></a></p></div></div>',
+      [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
+  }
+
   /* ================= ĐIỀU HƯỚNG ================= */
   function selectTab(name) {
     $$('.tabs [role=tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'); });
@@ -1145,6 +1163,7 @@
       if (b.dataset.ctdel) { st.extras = st.extras.filter(function (x) { return x.id !== b.dataset.ctdel; }); U.store.set('contacts', st.extras); renderDatalists(); renderContacts(); }
     });
     $('#btn-add-contact').addEventListener('click', addContact);
+    $('#btn-help').addEventListener('click', showHelp);
 
     // Bản nháp
     $('#view-drafts').addEventListener('click', async function (e) {
