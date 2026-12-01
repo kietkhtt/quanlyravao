@@ -241,7 +241,8 @@
     if (isPdf) {
       progress('Đang đọc PDF…');
       const pdfjs = await loadPdfjs();
-      const doc = await pdfjs.getDocument({ data: new Uint8Array(await U.readFileAsArrayBuffer(file)) }).promise;
+      // wasmUrl: giải mã ảnh JBIG2/JPEG2000 (số, ngày do hệ thống ký số chèn vào thường là ảnh JBIG2)
+      const doc = await pdfjs.getDocument({ data: new Uint8Array(await U.readFileAsArrayBuffer(file)), wasmUrl: BASE + 'pdfjs/wasm/', standardFontDataUrl: BASE + 'pdfjs/standard_fonts/' }).promise;
       const n = Math.min(doc.numPages, 8);
       let text = '', thumb = '';
       try {
@@ -255,7 +256,23 @@
         try { items = items.concat(await sigFieldItems(page, progress)); } catch (e) { console.warn('Không đọc được ô ký số:', e); }
         text += itemsToLines(items) + '\n';
       }
-      if (text.replace(/\s/g, '').length > 80) return { text: text, method: 'PDF có sẵn chữ', thumb: thumb };
+      if (text.replace(/\s/g, '').length > 80) {
+        // Số, ngày văn bản là ảnh (không phải chữ): nhận dạng chữ riêng phần đầu trang 1
+        const headTxt = text.slice(0, Math.max(200, text.search(/Căn cứ|Kính gửi|QUYẾT ĐỊNH/)));
+        const flatHead = headTxt.replace(/\s+/g, ' ');
+        if (!/Số\s*[:.]?\s*\d/.test(flatHead) || !/ngày\s*\d{1,2}\s*[.,]?\s*tháng\s*\d{1,2}/i.test(flatHead)) {
+          try {
+            const p1 = await doc.getPage(1);
+            const rp = await renderPage(p1, 3);
+            const h = Math.round(rp.canvas.height * 0.3);
+            const crop = document.createElement('canvas'); crop.width = rp.canvas.width; crop.height = h;
+            crop.getContext('2d').drawImage(rp.canvas, 0, 0);
+            const hd = await ocr([crop], progress);
+            return { text: hd + '\n' + text, method: 'PDF có sẵn chữ; số, ngày văn bản dạng ảnh được nhận dạng', thumb: thumb };
+          } catch (e) { console.warn('Không nhận dạng được phần đầu văn bản:', e); }
+        }
+        return { text: text, method: 'PDF có sẵn chữ', thumb: thumb };
+      }
       // PDF scan: vẽ từng trang thành ảnh rồi OCR
       const imgs = [];
       for (let i = 1; i <= n; i++) {
@@ -278,6 +295,8 @@
   }
 
   /* ---------- Tách thông tin ---------- */
+  // Nhận dạng ảnh hay đọc nhầm số 1 thành I, l, Ï, |; số 0 thành O
+  function ocrDigits(x) { return String(x).replace(/[IlÏÍÌî|!]/g, '1').replace(/[Oo]/g, '0'); }
   function iso(d, m, y) {
     const s = y + '-' + U.pad2(+m) + '-' + U.pad2(+d);
     return U.parseISO(s) ? s : '';
@@ -299,8 +318,8 @@
     let m = flat.match(/Số\s*[:.]?\s*(\d{1,5})\s*\/\s*Q[ĐD]\s*[-–]\s*TDTT/);  // chỉ lấy ở dòng “Số …” đầu văn bản; không lấy số QĐ trong phần căn cứ
     if (m) out.so_qd = m[1];
     const head = flat.slice(0, Math.max(120, flat.search(/Căn cứ|QUYẾT ĐỊNH|Về việc/) > 0 ? flat.search(/Căn cứ|QUYẾT ĐỊNH|Về việc/) : 400));
-    m = head.match(/(?:Hà Nội|Thành phố [^,]{2,20}|TP\.?\s*[^,]{2,20}|Tp\.?\s*[^,]{2,20})\s*,\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i) || head.match(/,\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(20\d\d)/i);
-    if (m) out.ngay_qd = iso(m[1], m[2], m[3]);
+    m = head.match(/(?:Hà Nội|Thành phố [^,]{2,20}|TP\.?\s*[^,]{2,20}|Tp\.?\s*[^,]{2,20})\s*,\s*ngày\s*([0-9IlÏÍÌî|!Oo]{1,2})[.,]?\s*tháng\s*([0-9IlÏÍÌî|!Oo]{1,2})[.,]?\s*năm\s*(\d{4})/i) || head.match(/,\s*ngày\s*([0-9IlÏÍÌî|!Oo]{1,2})[.,]?\s*tháng\s*([0-9IlÏÍÌî|!Oo]{1,2})[.,]?\s*năm\s*(20\d\d)/i);
+    if (m) out.ngay_qd = iso(ocrDigits(m[1]), ocrDigits(m[2]), m[3]);
     m = flat.match(/tập huấn\s+(?:đợt\s+\d+\s+)?(?:các\s+)?đội tuyển\s+(.{2,50}?)\s+quốc gia/i);
     if (m) {
       out.doi_tuyen = m[1].replace(/^trẻ\s+/i, '').replace(/\s+trẻ$/i, '').trim();

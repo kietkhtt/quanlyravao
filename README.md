@@ -71,7 +71,7 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 
 ## Đọc thông tin từ Quyết định tập huấn (M05, M10, M11, M14)
 
-Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc ảnh chụp QĐ; phần mềm đọc **ngay trên máy** (không gửi file ra ngoài) — PDF có chữ đọc trực tiếp, bản scan/ảnh nhận dạng chữ tiếng Việt (Tesseract). Tự tách số QĐ, ngày QĐ, đội tuyển, thời gian tập huấn và danh sách HLV, VĐV; hiện bảng để kiểm tra, sửa trước khi điền vào mẫu. Số và ngày QĐ chèn khi ký số (nằm trong ô chữ ký số) được nhận dạng riêng; số QĐ trong phần căn cứ không bị lấy nhầm. Thư viện: `vendor/pdfjs` (pdf.js), `vendor/tesseract` (Tesseract.js + dữ liệu tiếng Việt).
+Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc ảnh chụp QĐ; phần mềm đọc **ngay trên máy** (không gửi file ra ngoài) — PDF có chữ đọc trực tiếp, bản scan/ảnh nhận dạng chữ tiếng Việt (Tesseract). Tự tách số QĐ, ngày QĐ, đội tuyển, thời gian tập huấn và danh sách HLV, VĐV; hiện bảng để kiểm tra, sửa trước khi điền vào mẫu. Số và ngày QĐ chèn khi ký số (nằm trong ô chữ ký số) được nhận dạng riêng; số QĐ trong phần căn cứ không bị lấy nhầm. Số, ngày văn bản do hệ thống ký số chèn vào (ô nhập liệu, ô ký số hoặc ảnh JBIG2) cũng được đọc: phần mềm giải mã ảnh JBIG2/JPEG2000 và tự nhận dạng chữ ở phần đầu trang khi cần. Thư viện: `vendor/pdfjs` (pdf.js, kèm `wasm/` giải mã ảnh và `standard_fonts/`), `vendor/tesseract` (Tesseract.js + dữ liệu tiếng Việt).
 
 ## Trình bày, phân trang
 
