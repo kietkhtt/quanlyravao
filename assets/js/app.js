@@ -15,17 +15,19 @@
     signer: { quyenHan: 'KT. GIÁM ĐỐC', chucVu: 'PHÓ GIÁM ĐỐC', hoTen: 'Nguyễn Ngọc Long' },
     phongQLHL: 'Phòng Quản lý huấn luyện và Công tác chính trị',
     phongQLHLTat: 'PHÒNG QLHL&CTCT',
-    phongNN: 'Phòng Quản lý Nhà nghỉ và Nuôi dưỡng vận động viên',
-    phongNNNgan: 'Phòng Quản lý Nhà nghỉ và Nuôi dưỡng VĐV',
-    phongNNTat: 'PHÒNG QLNN&ND VĐV',
-    phongNNNoiNhan: 'Phòng QLNN&ND VĐV',
+    phongNN: 'Phòng Quản lý Nuôi dưỡng và Y học thể thao',
+    phongNNNgan: 'Phòng Quản lý Nuôi dưỡng và Y học thể thao',
+    phongNNTat: 'PHÒNG QLND&YHTT',
+    phongNNNoiNhan: 'Phòng QLND&YHTT',
+    phongCTTB: 'Phòng Quản lý Công trình, thiết bị',
+    phongCTTBTat: 'PHÒNG QLCT,TB',
     phongHCTH: 'Phòng Hành chính - Tổng hợp',
     phongHCTHTat: 'PHÒNG HC,TH',
     khCV: 'HLTTQG-QLHL', khTTrBHL: 'TTr-BHL', khTTrTT: 'TTr-HLTTQG', khBC: 'BC-BHL', khBB: 'BB-QLHL',
     luu: 'VT, QLHL', nguoiSoan: '', soBanLuu: '02',
     canCu18: 'Quyết định số 18/QĐ-TDTTVN ngày 14 tháng 3 năm 2025 của Cục trưởng Cục Thể dục thể thao Việt Nam quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Trung tâm Huấn luyện thể thao quốc gia',
     canCu282: 'Quyết định số 282/QĐ-TDTTVN ngày 21 tháng 4 năm 2026 của Cục trưởng Cục Thể dục thể thao Việt Nam về việc ban hành Quy định thành lập đội thể thao quốc gia',
-    bans: '',
+    bans: 'Ban Quản lý cơ sở Hải Phòng\nBan Quản lý cơ sở Vĩnh Long',
     theme: 'auto'
   };
   function mergeSettings(s) {
@@ -35,6 +37,11 @@
         if (k === 'signer') out.signer = Object.assign(out.signer, s.signer || {});
         else if (s[k] != null) out[k] = s[k];
       });
+      // Chuyển đổi tên phòng cũ (Phòng Quản lý Nhà nghỉ và Nuôi dưỡng VĐV) sang tên mới
+      if (/Nhà nghỉ|QLNN/i.test([s.phongNN, s.phongNNNgan, s.phongNNTat, s.phongNNNoiNhan].join(' '))) {
+        ['phongNN', 'phongNNNgan', 'phongNNTat', 'phongNNNoiNhan'].forEach(function (k) { out[k] = DEFAULT_SETTINGS[k]; });
+      }
+      if (!s.bans) out.bans = DEFAULT_SETTINGS.bans;
     }
     return out;
   }
@@ -289,9 +296,52 @@
     const req = f.required || (f.requiredIf && f.requiredIf(d));
     const label = '<label class="l" for="' + id + '">' + U.esc(f.label) + (req ? '<span class="req" aria-hidden="true">*</span>' : '') + '</label>';
     let input;
-    const listId = { team: 'dl-team', so: 'dl-so', unit: 'dl-unit', ban: 'dl-ban' }[f.type];
+    const listId = { team: 'dl-team', so: 'dl-so', unit: 'dl-unit' }[f.type];
     switch (f.type) {
-      case 'text': case 'team': case 'so': case 'unit': case 'ban':
+      case 'ban': {
+        wrap.innerHTML = label;
+        const bans = lists().ban;
+        const cur = d[f.key] || '';
+        const isOther = cur && bans.indexOf(cur) < 0;
+        input = document.createElement('div');
+        input.style.cssText = 'display:grid;gap:6px';
+        const sel = document.createElement('select');
+        sel.id = id;
+        sel.innerHTML = '<option value="">— Chọn Ban —</option>' + bans.map(function (b) { return '<option' + (b === cur ? ' selected' : '') + '>' + U.esc(b) + '</option>'; }).join('') +
+          '<option value="__other"' + (isOther ? ' selected' : '') + '>Ban khác (nhập tên)…</option>';
+        const other = document.createElement('input');
+        other.type = 'text'; other.placeholder = f.placeholder || 'Nhập tên Ban'; other.value = isOther ? cur : '';
+        other.hidden = !isOther; other.setAttribute('aria-label', 'Tên Ban khác');
+        sel.addEventListener('change', function () {
+          if (sel.value === '__other') { other.hidden = false; other.focus(); onChange(f.key, other.value); }
+          else { other.hidden = true; onChange(f.key, sel.value); }
+        });
+        other.addEventListener('input', function () { onChange(f.key, other.value); });
+        input.appendChild(sel); input.appendChild(other);
+        if (!bans.length) { const h = document.createElement('div'); h.className = 'help'; h.textContent = 'Chưa có danh sách Ban: thêm trong tab Cài đặt.'; input.appendChild(h); }
+        break;
+      }
+      case 'docno': {
+        wrap.innerHTML = label;
+        input = document.createElement('div');
+        input.className = 'docno';
+        const inp = document.createElement('input');
+        inp.type = 'text'; inp.id = id; inp.inputMode = 'numeric';
+        let v = d[f.key] || '';
+        if (v.indexOf('/') >= 0 && v.slice(v.indexOf('/')) === f.suffix) { v = v.slice(0, v.indexOf('/')); d[f.key] = v; }
+        inp.value = v; inp.placeholder = f.placeholder || '';
+        const suf = document.createElement('span'); suf.className = 'suffix'; suf.textContent = f.suffix;
+        inp.addEventListener('input', function () {
+          let x = inp.value;
+          if (x.indexOf('/') >= 0 && x.slice(x.indexOf('/')).toUpperCase() === f.suffix.toUpperCase()) { x = x.slice(0, x.indexOf('/')); inp.value = x; }
+          suf.hidden = x.indexOf('/') >= 0;
+          onChange(f.key, x);
+        });
+        suf.hidden = v.indexOf('/') >= 0;
+        input.appendChild(inp); input.appendChild(suf);
+        break;
+      }
+      case 'text': case 'team': case 'so': case 'unit':
         wrap.innerHTML = label;
         input = document.createElement('input');
         input.type = 'text'; input.id = id; input.value = d[f.key] || '';
@@ -776,6 +826,7 @@
   }
   async function customExport(t, d) {
     const c = await loadCustomParas(t);
+    if (!t.placeholders.length) return new Blob([c.buf], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     const zip = new window.PizZip(c.buf);
     const doc = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: function () { return '……'; } });
     const vals = {};
@@ -803,38 +854,72 @@
     return set;
   }
 
-  async function customDialog(existing) {
-    const cats = ['Nghỉ phép', 'Tờ trình', 'Công văn', 'Báo cáo', 'Biên bản', 'Khác'];
-    const e = existing || {};
-    const r = await dialog('<h3>' + (existing ? 'Sửa thông tin biểu mẫu' : 'Thêm biểu mẫu Word (.docx)') + '</h3>' +
-      (existing ? '' : '<div><label class="lbl" for="c-file">File Word (.docx) <span class="req">*</span></label><input type="file" id="c-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><div class="help">Trong file, gõ trường cần điền dạng <b>{ho_ten}</b>, <b>{doi_tuyen}</b>, <b>{ngay}</b>… (không dấu, không khoảng trắng). Phần mềm tự tạo ô nhập tương ứng.</div></div>') +
-      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl" for="c-code">Mã biểu mẫu <span class="req">*</span></label><input type="text" id="c-code" value="' + U.esc(e.code || '') + '" placeholder="VD: BM.QLHL.18"></div>' +
-      '<div><label class="lbl" for="c-cat">Nhóm</label><select id="c-cat">' + cats.map(function (c) { return '<option' + (e.category === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div></div>' +
-      '<div><label class="lbl" for="c-title">Tên biểu mẫu <span class="req">*</span></label><input type="text" id="c-title" value="' + U.esc(e.title || '') + '"></div>' +
-      '<div><label class="lbl" for="c-target">Đơn vị lập</label><input type="text" id="c-target" value="' + U.esc(e.target || '') + '"></div>' +
-      '<div><label class="lbl" for="c-desc">Mô tả / hướng dẫn</label><textarea id="c-desc" rows="2">' + U.esc(e.desc || '') + '</textarea></div>',
-      [{ label: 'Huỷ', value: 'cancel' }, { label: 'Lưu biểu mẫu', value: 'ok', primary: true }]);
-    if (r !== 'ok') return;
-    const code = $('#c-code').value.trim(), title = $('#c-title').value.trim();
-    if (!code || !title) { toast('Cần nhập Mã và Tên biểu mẫu.', true); return; }
-    const meta = { code: code, title: title, category: $('#c-cat').value, target: $('#c-target').value.trim(), desc: $('#c-desc').value.trim() };
-    if (existing) {
-      Object.assign(existing, meta);
-    } else {
-      const file = $('#c-file').files[0];
-      if (!file) { toast('Chưa chọn file Word.', true); return; }
-      if (!/\.docx$/i.test(file.name)) { toast('Chỉ hỗ trợ file .docx (Word 2007 trở lên). File .doc cần mở bằng Word rồi “Lưu thành” .docx.', true); return; }
+  const CUSTOM_CATS = ['Nghỉ phép', 'Tờ trình', 'Công văn', 'Báo cáo', 'Biên bản', 'Khác'];
+
+  // Đoán mã + tên biểu mẫu từ tên file. VD "M05. PHUC DAP DIA PHUONG v1.docx" -> mã "M05", tên "PHUC DAP DIA PHUONG v1"
+  function metaFromFileName(name) {
+    const base = name.replace(/\.docx$/i, '').trim();
+    const m = base.match(/^((?:BM[.\-_ ]?[A-ZĐ]*[.\-_ ]?)?M?\d{1,3}[A-Z]?)[.\s_-]+(.+)$/i);
+    if (m) return { code: m[1].replace(/[\s_]+/g, '.').toUpperCase(), title: m[2].trim() };
+    return { code: '', title: base };
+  }
+
+  // Thêm 1 hoặc nhiều file Word cùng lúc
+  async function addCustomFiles(files, common) {
+    const list = Array.prototype.slice.call(files || []);
+    const ok = [], bad = [];
+    let auto = st.customs.length;
+    for (const file of list) {
+      if (!/\.docx$/i.test(file.name)) { bad.push(file.name + ' (không phải .docx)'); continue; }
       try {
         const buf = await U.readFileAsArrayBuffer(file);
-        const ph = await detectPlaceholders(buf);
+        let ph = [], warn = '';
+        try { ph = await detectPlaceholders(buf); } catch (e) { warn = e.message; }
+        const guess = metaFromFileName(file.name);
+        const meta = {
+          code: (list.length === 1 && common.code) || guess.code || ('BM.TT.' + U.num2(++auto)),
+          title: (list.length === 1 && common.title) || guess.title,
+          category: common.category || 'Khác', target: common.target || '', desc: common.desc || ''
+        };
         const id = U.uid('C');
-        await U.files.put(id, new Blob([buf]));
-        st.customs.push(Object.assign(meta, { id: id, fileKey: id, placeholders: ph, fileName: file.name, addedAt: U.nowStamp() }));
-        toast('Đã thêm biểu mẫu, nhận diện ' + ph.length + ' trường.');
-      } catch (err) { toast(err.message, true); return; }
+        await U.files.put(id, new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+        st.customs.push(Object.assign(meta, { id: id, fileKey: id, placeholders: ph, fileName: file.name, addedAt: U.nowStamp(), warn: warn }));
+        ok.push(file.name + (ph.length ? ' – ' + ph.length + ' trường' : ' – không có trường {…}, dùng như file mẫu tải về'));
+      } catch (e) { bad.push(file.name + ' (' + e.message + ')'); }
     }
     U.store.set('customs', st.customs);
     renderFormsView();
+    if (list.length > 1 || bad.length) {
+      await dialog('<h3>Kết quả tải lên</h3>' + (ok.length ? '<p><b>Đã thêm ' + ok.length + ' biểu mẫu:</b></p><ul>' + ok.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+        (bad.length ? '<p style="color:var(--err)"><b>Không thêm được ' + bad.length + ' file:</b></p><ul>' + bad.map(function (x) { return '<li>' + U.esc(x) + '</li>'; }).join('') + '</ul>' : '') +
+        '<p class="muted">Có thể sửa mã, tên từng biểu mẫu bằng nút “Sửa”.</p>', [{ label: 'Đóng', value: 'ok', primary: true }]);
+    } else if (ok.length) toast('Đã thêm: ' + ok[0]);
+  }
+
+  async function customDialog(existing) {
+    const e = existing || {};
+    const r = await dialog('<h3>' + (existing ? 'Sửa thông tin biểu mẫu' : 'Thêm biểu mẫu Word (.docx)') + '</h3>' +
+      (existing ? '' : '<div><label class="lbl" for="c-file">Chọn 1 hoặc nhiều file Word (.docx) <span class="req">*</span></label><input type="file" id="c-file" multiple accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">' +
+        '<div class="help">Giữ Ctrl (hoặc Shift) để chọn nhiều file. Có thể kéo-thả file vào trang Biểu mẫu. Muốn phần mềm tự tạo ô nhập, trong file gõ trường dạng <b>{ho_ten}</b>, <b>{doi_tuyen}</b>… (không dấu, không khoảng trắng); file không có trường vẫn lưu được để tải về dùng.</div>' +
+        '<div class="help" id="c-multi-note" hidden><b>Đang chọn nhiều file:</b> mã và tên lấy tự động theo tên file; nhóm, đơn vị lập, mô tả áp dụng chung.</div></div>') +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl" for="c-code">Mã biểu mẫu</label><input type="text" id="c-code" value="' + U.esc(e.code || '') + '" placeholder="Tự lấy theo tên file"></div>' +
+      '<div><label class="lbl" for="c-cat">Nhóm</label><select id="c-cat">' + CUSTOM_CATS.map(function (c) { return '<option' + (e.category === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div></div>' +
+      '<div><label class="lbl" for="c-title">Tên biểu mẫu</label><input type="text" id="c-title" value="' + U.esc(e.title || '') + '" placeholder="Tự lấy theo tên file"></div>' +
+      '<div><label class="lbl" for="c-target">Đơn vị lập</label><input type="text" id="c-target" value="' + U.esc(e.target || '') + '"></div>' +
+      '<div><label class="lbl" for="c-desc">Mô tả / hướng dẫn</label><textarea id="c-desc" rows="2">' + U.esc(e.desc || '') + '</textarea></div>',
+      [{ label: 'Huỷ', value: 'cancel' }, { label: existing ? 'Lưu' : 'Tải lên', value: 'ok', primary: true }]);
+    if (r !== 'ok') return;
+    const common = { code: $('#c-code').value.trim(), title: $('#c-title').value.trim(), category: $('#c-cat').value, target: $('#c-target').value.trim(), desc: $('#c-desc').value.trim() };
+    if (existing) {
+      if (!common.code || !common.title) { toast('Cần nhập Mã và Tên biểu mẫu.', true); return; }
+      Object.assign(existing, common);
+      U.store.set('customs', st.customs);
+      renderFormsView();
+      return;
+    }
+    const files = $('#c-file').files;
+    if (!files || !files.length) { toast('Chưa chọn file Word.', true); return; }
+    await addCustomFiles(files, common);
   }
 
   async function replaceCustomFile(c) {
@@ -894,6 +979,7 @@
   /* ================= TAB DANH BẠ ================= */
   const CT_CATS = [
     { id: 'tinh', label: '34 tỉnh, thành phố' },
+    { id: 'phong', label: 'Phòng, Ban Trung tâm' },
     { id: 'trungtam', label: 'Trung tâm TDTT' },
     { id: 'doituyen', label: 'Đội tuyển QG' },
     { id: 'liendoan', label: 'Liên đoàn, hiệp hội' },
@@ -901,8 +987,12 @@
     { id: 'khac', label: 'Bổ sung' }
   ];
   st.ctCat = 'tinh';
+  function phongBan() {
+    const S = st.settings;
+    return ['Ban Giám đốc ' + S.tenTrungTam, S.phongQLHL, S.phongHCTH, S.phongNN, S.phongCTTB].concat(lists().ban);
+  }
   function ctItems(cat) {
-    const base = { trungtam: DATA.trungTamTDTT, doituyen: DATA.doiTuyen, liendoan: DATA.lienDoan, nganh: DATA.theThaoNganh, khac: [] }[cat] || [];
+    const base = { phong: phongBan(), trungtam: DATA.trungTamTDTT, doituyen: DATA.doiTuyen, liendoan: DATA.lienDoan, nganh: DATA.theThaoNganh, khac: [] }[cat] || [];
     return base.map(function (x) { return { text: x, builtin: true }; }).concat(st.extras.filter(function (e) { return e.cat === cat; }).map(function (e) { return { text: e.text, id: e.id }; }));
   }
   function hi(text, q) {
@@ -960,11 +1050,11 @@
   const SETTINGS_UI = [
     { legend: 'Cơ quan ban hành', items: [['capTren', 'Cơ quan chủ quản (in hoa)'], ['donVi', 'Tên đơn vị (in hoa, xuống dòng bằng Enter)', 'textarea'], ['tenTrungTam', 'Tên đơn vị trong nội dung'], ['diaDanh', 'Địa danh ghi ngày tháng']] },
     { legend: 'Người ký công văn, tờ trình của Trung tâm', items: [['signer.quyenHan', 'Quyền hạn ký (VD: KT. GIÁM ĐỐC)'], ['signer.chucVu', 'Chức vụ'], ['signer.hoTen', 'Họ và tên']] },
-    { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng Nhà nghỉ (đầy đủ)'], ['phongNNNgan', 'Phòng Nhà nghỉ (rút gọn)'], ['phongNNTat', 'Phòng Nhà nghỉ (khối ký)'], ['phongNNNoiNhan', 'Phòng Nhà nghỉ (nơi nhận)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
+    { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng QL Nuôi dưỡng và YHTT (đầy đủ)'], ['phongNNNgan', 'Phòng QL Nuôi dưỡng và YHTT (trong nội dung)'], ['phongNNTat', 'Phòng QL Nuôi dưỡng và YHTT (khối ký)'], ['phongNNNoiNhan', 'Phòng QL Nuôi dưỡng và YHTT (nơi nhận)'], ['phongCTTB', 'Phòng QL Công trình, thiết bị (đầy đủ)'], ['phongCTTBTat', 'Phòng QL Công trình, thiết bị (khối ký)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
     { legend: 'Ký hiệu văn bản', items: [['khCV', 'Công văn của Trung tâm'], ['khTTrTT', 'Tờ trình của Trung tâm'], ['khTTrBHL', 'Tờ trình của Ban huấn luyện'], ['khBC', 'Báo cáo của Ban huấn luyện'], ['khBB', 'Biên bản của Phòng']] },
     { legend: 'Nơi nhận — dòng Lưu', items: [['luu', 'Lưu (VD: VT, QLHL)'], ['nguoiSoan', 'Viết tắt tên người soạn (VD: NVA)'], ['soBanLuu', 'Số bản lưu (VD: 02)']] },
     { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (BM.QLHL.12)', 'textarea']] },
-    { legend: 'Các Ban quản lý cơ sở (gợi ý khi nhập)', items: [['bans', 'Mỗi dòng một Ban', 'textarea']] },
+    { legend: 'Danh sách Ban quản lý cơ sở (để chọn khi đội tập huấn tại các Ban)', items: [['bans', 'Mỗi dòng một Ban — sửa đúng tên chính thức', 'textarea']] },
     { legend: 'Giao diện', items: [['theme', 'Chế độ màu', 'select', [['auto', 'Theo thiết bị'], ['light', 'Sáng'], ['dark', 'Tối']]]] }
   ];
   function sGet(path) { return path.split('.').reduce(function (o, k) { return o ? o[k] : undefined; }, st.settings); }
@@ -1031,7 +1121,7 @@
       '<div class="sec"><h4>3. Số, ký hiệu và bản chính thức</h4><p>Mã BM.QLHL.xx chỉ dùng quản lý trong SOP. Để trống ô <b>Số văn bản</b> cho Văn thư cấp số. Chọn <b>Bản chính thức</b> để tự xoá mã biểu mẫu, các số chỉ dẫn (1), (2)… và trang Lưu ý.</p></div>' +
       '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
       '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +
-      '<div class="sec"><h4>6. Hỗ trợ</h4><p>Liên hệ: <a href="tel:0379550647"><b>037.955.0647</b></a></p></div></div>',
+      '<div class="sec"><h4>6. Hỗ trợ</h4><p>Điện thoại: <a href="tel:0379550647"><b>037.955.0647</b></a> · Email: <a href="mailto:kietkhtt@gmail.com"><b>kietkhtt@gmail.com</b></a></p></div></div>',
       [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
   }
 
@@ -1164,6 +1254,14 @@
     });
     $('#btn-add-contact').addEventListener('click', addContact);
     $('#btn-help').addEventListener('click', showHelp);
+    $('#dlg').addEventListener('change', function (e) {
+      if (e.target.id === 'c-file') { const n = $('#c-multi-note'); if (n) n.hidden = e.target.files.length < 2; }
+    });
+    // Kéo-thả file Word vào tab Biểu mẫu
+    const fv = $('#view-forms');
+    ['dragenter', 'dragover'].forEach(function (ev) { fv.addEventListener(ev, function (e) { e.preventDefault(); fv.classList.add('dropping'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { fv.addEventListener(ev, function (e) { e.preventDefault(); if (ev === 'drop' || e.target === fv) fv.classList.remove('dropping'); }); });
+    fv.addEventListener('drop', function (e) { const fs = e.dataTransfer && e.dataTransfer.files; if (fs && fs.length) addCustomFiles(fs, { category: 'Khác' }); });
 
     // Bản nháp
     $('#view-drafts').addEventListener('click', async function (e) {

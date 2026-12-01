@@ -1,4 +1,4 @@
-# Soạn thảo văn bản QLHL (phiên bản 2)
+# Hỗ trợ soạn thảo văn bản — Phòng QLHL&CTCT (phiên bản 2)
 
 Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý huấn luyện và Công tác chính trị, Trung tâm Huấn luyện thể thao quốc gia. Văn bản trình bày theo Nghị định 30/2020/NĐ-CP.
 
@@ -15,7 +15,12 @@ Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý 
 5. **Lưu nháp** (Ctrl+S): lưu để soạn tiếp. Dữ liệu đang nhập cũng được tự lưu.
 6. **Sao lưu / Khôi phục** (tab Bản nháp): chuyển dữ liệu giữa laptop và điện thoại.
 7. **Cài đặt**: người ký, tên phòng, ký hiệu văn bản, căn cứ pháp lý, danh sách các Ban.
-8. **Biểu mẫu → Thêm biểu mẫu Word**: tải lên file .docx có các trường dạng `{ho_ten}`, `{doi_tuyen}`; phần mềm tự tạo ô nhập.
+8. **Biểu mẫu → Tải lên file Word**: chọn hoặc kéo-thả **một hay nhiều** file .docx cùng lúc. File có trường dạng `{ho_ten}`, `{doi_tuyen}` thì phần mềm tự tạo ô nhập; file không có trường vẫn lưu để tải về dùng.
+9. Số Quyết định chỉ cần nhập phần số (VD `125`), ký hiệu `/QĐ-TDTTVN` có sẵn.
+10. Đội tập huấn tại các Ban: chọn Ban trong danh sách (sửa danh sách ở **Cài đặt**).
+11. Tờ trình của Ban huấn luyện các đội (BM.06–11) không ghi số.
+
+Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 
 ## Danh sách biểu mẫu
 
@@ -41,7 +46,7 @@ Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý 
 |---|---|---|
 | 1 | Bản xem trước khác file Word (khác nơi nhận, khối ký, nội dung) | Một mô hình văn bản dùng chung cho xem trước và Word |
 | 2 | Lấy **số Quyết định tập huấn** in thành **số văn bản** ở phần đầu | Ô “Số” để trống cho Văn thư cấp số, hoặc nhập riêng |
-| 3 | Tên phòng sai (“Phòng QLNN và Y học thể thao”) | Theo file mẫu V1 (“Nuôi dưỡng vận động viên”), sửa được trong Cài đặt |
+| 3 | Tên phòng cũ | Dùng “Phòng Quản lý Nuôi dưỡng và Y học thể thao”, “Phòng Quản lý Công trình, thiết bị”; sửa được trong Cài đặt |
 | 4 | Bản nháp lưu chung trên máy chủ: người khác xem được, có thể mất khi máy chủ khởi động lại | Lưu trên máy người dùng, có sao lưu ra file |
 | 5 | Biểu mẫu tải lên, thay file không được lưu lâu dài trên máy chủ | Lưu trong trình duyệt (IndexedDB), giữ 01 bản cũ khi thay file |
 | 6 | Gõ dấu `"` hoặc `<` làm vỡ ô nhập, mất con trỏ khi gõ | Dựng ô nhập bằng DOM, mọi nội dung được mã hoá an toàn |

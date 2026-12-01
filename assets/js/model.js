@@ -81,7 +81,17 @@
   };
 
   // Khối chữ ký: rows = [[cell, cell], [cell]]; cell = {pre, lines[], sub, name, nameMiss}
-  M.sign = function (rows, o) { return Object.assign({ t: 'sign', rows: rows }, o || {}); };
+  // Dòng "địa danh, ngày tháng năm" của khối ký được tách ra thành 1 dòng riêng (không bị ngắt dòng)
+  M.sign = function (rows, o) {
+    let date = null;
+    rows = rows.map(function (row) {
+      return row.map(function (c) {
+        if (c && c.pre) { if (!date) date = c.pre; c = Object.assign({}, c); delete c.pre; }
+        return c;
+      });
+    });
+    return Object.assign({ t: 'sign', rows: rows, date: date ? normRuns(date) : null }, o || {});
+  };
 
   // Nơi nhận + người ký (công văn, tờ trình của Trung tâm)
   M.closing = function (noiNhan, signer) { return { t: 'closing', noiNhan: noiNhan, signer: signer }; };
@@ -208,6 +218,7 @@
           break;
         case 'table': cur.push(tableHTML(b, clean)); break;
         case 'sign':
+          if (b.date) cur.push('<p class="d-signdate">' + runsHTML(b.date, clean) + '</p>');
           b.rows.forEach(function (row) {
             const n = row.length, w = 'style="width:' + (100 / n).toFixed(2) + '%"';
             cur.push('<table class="d-sign' + (b.compact ? ' compact' : '') + '"><tr>' + row.map(function (c) {
@@ -419,7 +430,8 @@
         case 'sign': {
           // Gộp mọi hàng chữ ký vào 1 bảng lưới 6 cột, giữ liền khối (không tách trang)
           const G = 6, cw = Math.floor(CONTENT_W / G), widths6 = [cw, cw, cw, cw, cw, CONTENT_W - cw * 5];
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120 }, keepNext: true }));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: b.date ? 60 : 120 }, keepNext: true }));
+          if (b.date) push(para(b.date, { align: 'right', indent: false, size: 13, i: true, after: 0, keepNext: true }));
           const trs = [];
           b.rows.forEach(function (row) {
             const n = row.length, span = G / n;

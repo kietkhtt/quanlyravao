@@ -277,6 +277,7 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .doc .d-table td { height: 1.6em; }
 .doc .d-sign { margin-top: 6pt; table-layout: fixed; }
 .doc .d-sign td, .doc .d-close td { text-align: center; vertical-align: top; padding: 0 2pt; }
+.doc .d-signdate { text-align: right; font-style: italic; font-size: 13pt; margin: 8pt 0 0; white-space: nowrap; }
 .doc .d-pre { font-style: italic; font-size: 13pt; }
 .doc .d-st { font-weight: 700; font-size: 13pt; }
 .doc .d-sub { font-style: italic; font-size: 13pt; }
@@ -303,3 +304,15 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
   #print-root .page:last-child { page-break-after: auto; break-after: auto; }
   #print-root mark.d-miss { background: none; }
 }
+
+/* Số hiệu có ký hiệu sẵn */
+.docno { display: flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: var(--panel); }
+.docno input { border: 0; border-radius: 0; min-width: 0; flex: 1; }
+.docno input:focus-visible { outline: none; }
+.docno:focus-within { outline: 3px solid rgba(47, 99, 214, .35); outline-offset: 1px; }
+.docno .suffix { display: flex; align-items: center; padding: 0 10px; background: var(--bg); color: var(--muted); font-weight: 600; white-space: nowrap; border-left: 1px solid var(--line); }
+.docno.invalid { border-color: var(--err); }
+/* Kéo-thả file */
+#view-forms { position: relative; min-height: 60vh; border-radius: 12px; }
+#view-forms.dropping { outline: 3px dashed var(--brand-2); outline-offset: 6px; background: var(--brand-soft); }
+@media (max-width: 640px) { .hotline.mail { font-size: 12px; } }
