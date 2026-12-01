@@ -130,7 +130,8 @@
       body.innerHTML = html + '<div class="dlg-actions">' + buttons.map(function (b) {
         return '<button class="btn' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : '') + '" value="' + U.esc(b.value) + '">' + U.esc(b.label) + '</button>';
       }).join('') + '</div>';
-      function done() { dlg.removeEventListener('close', done); resolve(dlg.returnValue || 'cancel'); }
+      const token = {}; dlg._token = token;
+      function done() { if (dlg._token !== token || dlg.open) return; dlg.removeEventListener('close', done); resolve(dlg.returnValue || 'cancel'); }
       dlg.returnValue = 'cancel';
       dlg.addEventListener('close', done);
       dlg.showModal();
@@ -255,6 +256,7 @@
     }
     meta.innerHTML = html;
     $('#btn-batch').hidden = !t.contract;
+    $('#btn-qd').hidden = !t.qdImport;
     $$('[data-place]', meta).forEach(function (b) {
       b.addEventListener('click', function () {
         if (b.dataset.place !== t.place) switchTemplate(t.sibling, true);
@@ -1294,7 +1296,8 @@
       '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
       '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +
       '<div class="sec"><h4>6. Hợp đồng lao động hàng loạt</h4><p>Chọn một mẫu Hợp đồng lao động → bấm <b>“Tạo hàng loạt từ Excel”</b> → tải file Excel mẫu, điền mỗi người một dòng → tải file lên. Phần mềm tự chọn đúng mẫu HĐ-M1…M8 (theo vai trò, cấp đội, HLV trưởng, tuổi VĐV), kiểm tra thiếu thông tin và xuất 1 file .zip chứa toàn bộ hợp đồng kèm bảng danh sách.</p></div>' +
-      '<div class="sec"><h4>7. Hỗ trợ</h4><p>Điện thoại: <a href="tel:0379550647"><b>037.955.0647</b></a> · Email: <a href="mailto:kietkhtt@gmail.com"><b>kietkhtt@gmail.com</b></a></p></div></div>',
+      '<div class="sec"><h4>7. Đọc Quyết định tập huấn</h4><p>Ở mẫu M05, M10, M11, M14 bấm <b>“Đọc từ Quyết định (PDF/ảnh)”</b>, chọn file PDF hoặc ảnh chụp QĐ. Phần mềm tự lấy số, ngày QĐ, đội tuyển, thời gian, danh sách HLV, VĐV; Anh/Chị kiểm tra, sửa rồi bấm “Điền vào mẫu”. File chỉ đọc trên máy, không gửi lên mạng. Ảnh chụp nên thẳng, đủ sáng, rõ chữ.</p></div>' +
+      '<div class="sec"><h4>8. Hỗ trợ</h4><p>Điện thoại: <a href="tel:0379550647"><b>037.955.0647</b></a> · Email: <a href="mailto:kietkhtt@gmail.com"><b>kietkhtt@gmail.com</b></a></p></div></div>',
       [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
   }
 
@@ -1436,6 +1439,7 @@
     $('#btn-add-contact').addEventListener('click', addContact);
     $('#btn-help').addEventListener('click', showHelp);
     $('#btn-batch').addEventListener('click', function () { window.QLHL_BATCH.open(window.QLHL_APP); });
+    $('#btn-qd').addEventListener('click', function () { window.QLHL_QD.open(window.QLHL_APP); });
     $('#dlg').addEventListener('change', function (e) {
       if (e.target.id === 'c-file') { const n = $('#c-multi-note'); if (n) n.hidden = e.target.files.length < 2; }
     });
@@ -1511,7 +1515,7 @@
     if (!window.docx) toast('Không tải được thư viện xuất Word. Kiểm tra thư mục vendor/.', true);
   }
   // Cho phép kiểm thử tự động
-  window.QLHL_APP = { st: st, getTpl: getTpl, dialog: dialog, toast: toast, ensureDefaults: ensureDefaults, safeName: safeName, addHistory: addHistory, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
+  window.QLHL_APP = { afterImport: function () { persistWork(); renderForm(); schedulePreview(); }, st: st, getTpl: getTpl, dialog: dialog, toast: toast, ensureDefaults: ensureDefaults, safeName: safeName, addHistory: addHistory, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
   void H;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

@@ -235,7 +235,7 @@
 
   /* ================= M05 — Phúc đáp địa phương ================= */
   T.push({
-    id: 'M05', code: 'M05', category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
+    id: 'M05', code: 'M05', qdImport: { fields: ['doi_tuyen'], people: 'ds', peopleDefault: false }, category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
     title: 'Công văn phúc đáp địa phương (đồng ý cho HLV, VĐV về địa phương)',
     description: 'Đồng ý giải quyết cho HLV, VĐV đang tập huấn về địa phương làm nhiệm vụ/tham dự giải theo công văn đề nghị của địa phương.',
     fields: [
@@ -520,7 +520,7 @@
 
   /* ================= M10 — Thông báo tập trung HLV, VĐV ================= */
   T.push({
-    id: 'M10', code: 'M10', category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
+    id: 'M10', code: 'M10', qdImport: { fields: ['so_qd', 'ngay_qd', 'doi_tuyen', 'tu_ngay', 'den_ngay'], people: 'ds', peopleDefault: true }, category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
     title: 'Công văn thông báo tập trung HLV, VĐV',
     description: 'Thông báo các đơn vị, cá nhân về việc tập trung HLV, VĐV lên tập huấn theo Quyết định của Cục TDTT, kèm danh sách.',
     fields: [
@@ -578,7 +578,7 @@
 
   /* ================= M11 — Công văn thông báo thôi tập huấn (gửi Sở) ================= */
   T.push({
-    id: 'M11', code: 'M11', category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
+    id: 'M11', code: 'M11', qdImport: { fields: ['so_qd', 'ngay_qd', 'doi_tuyen'], people: null }, category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
     title: 'Công văn thông báo thôi tập huấn HLV, VĐV (gửi Sở)',
     description: 'Thông báo Sở VH-TT(DL) địa phương về việc thôi tập huấn HLV, VĐV theo Quyết định của Cục TDTT.',
     fields: [
@@ -730,7 +730,7 @@
 
   /* ================= M14 — Phúc đáp gửi HLV, VĐV tập huấn ================= */
   T.push({
-    id: 'M14', code: 'M14', category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
+    id: 'M14', code: 'M14', qdImport: { fields: ['doi_tuyen', 'tu_ngay', 'den_ngay'], people: 'ds', peopleDefault: false }, category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
     title: 'Công văn phúc đáp địa phương gửi HLV, VĐV tập huấn',
     description: 'Đồng ý tiếp nhận HLV, VĐV địa phương gửi tập huấn tại Trung tâm theo công văn đề nghị và ý kiến của Ban huấn luyện.',
     fields: [

@@ -67,6 +67,10 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 | 17 | Màn hình điện thoại bị tràn ngang, khổ A4 không co giãn | Chuyển “Nhập liệu / Xem trước”, A4 tự co theo màn hình |
 | 18 | Phụ thuộc thư viện CDN không cố định phiên bản | Thư viện đặt sẵn trong thư mục `vendor/` |
 
+## Đọc thông tin từ Quyết định tập huấn (M05, M10, M11, M14)
+
+Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc ảnh chụp QĐ; phần mềm đọc **ngay trên máy** (không gửi file ra ngoài) — PDF có chữ đọc trực tiếp, bản scan/ảnh nhận dạng chữ tiếng Việt (Tesseract). Tự tách số QĐ, ngày QĐ, đội tuyển, thời gian tập huấn và danh sách HLV, VĐV; hiện bảng để kiểm tra, sửa trước khi điền vào mẫu. Thư viện: `vendor/pdfjs` (pdf.js), `vendor/tesseract` (Tesseract.js + dữ liệu tiếng Việt).
+
 ## Cài đặt chung và quyền quản trị
 
 - Cài đặt (người ký, tên phòng, căn cứ, mức tiền hợp đồng…) là **cài đặt chung** lưu trên Vercel Blob, mọi máy tự tải khi mở trang.
