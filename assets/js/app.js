@@ -27,7 +27,7 @@
     luu: 'VT, QLHL', nguoiSoan: '', soBanLuu: '02',
     canCu18: 'Quyết định số 18/QĐ-TDTTVN ngày 14 tháng 3 năm 2025 của Cục trưởng Cục Thể dục thể thao Việt Nam quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Trung tâm Huấn luyện thể thao quốc gia',
     canCu282: 'Quyết định số 282/QĐ-TDTTVN ngày 21 tháng 4 năm 2026 của Cục trưởng Cục Thể dục thể thao Việt Nam về việc ban hành Quy định thành lập đội thể thao quốc gia',
-    bans: 'Ban Quản lý cơ sở Hải Phòng\nBan Quản lý cơ sở Vĩnh Long',
+    bans: 'Ban Quản lý cơ sở Đà Lạt\nBan Quản lý cơ sở Cần Thơ\nBan Quản lý cơ sở Mũi Né',
     theme: 'auto'
   };
   function mergeSettings(s) {
@@ -41,7 +41,7 @@
       if (/Nhà nghỉ|QLNN/i.test([s.phongNN, s.phongNNNgan, s.phongNNTat, s.phongNNNoiNhan].join(' '))) {
         ['phongNN', 'phongNNNgan', 'phongNNTat', 'phongNNNoiNhan'].forEach(function (k) { out[k] = DEFAULT_SETTINGS[k]; });
       }
-      if (!s.bans) out.bans = DEFAULT_SETTINGS.bans;
+      if (!s.bans || /Hải Phòng|Vĩnh Long/.test(s.bans)) out.bans = DEFAULT_SETTINGS.bans;
     }
     return out;
   }
@@ -200,7 +200,7 @@
     if (t.sibling) {
       html += '<div class="sibling" role="group" aria-label="Nơi đội tập huấn"><span class="muted" style="align-self:center">Đội tập huấn tại:</span>' +
         '<button class="btn sm' + (t.place === 'thuduc' ? ' on' : '') + '" data-place="thuduc">Trụ sở Thủ Đức</button>' +
-        '<button class="btn sm' + (t.place === 'ban' ? ' on' : '') + '" data-place="ban">Các Ban</button></div>';
+        '<button class="btn sm' + (t.place === 'ban' ? ' on' : '') + '" data-place="ban">Các Ban / địa điểm khác</button></div>';
     }
     meta.innerHTML = html;
     $$('[data-place]', meta).forEach(function (b) {
@@ -307,11 +307,11 @@
         input.style.cssText = 'display:grid;gap:6px';
         const sel = document.createElement('select');
         sel.id = id;
-        sel.innerHTML = '<option value="">— Chọn Ban —</option>' + bans.map(function (b) { return '<option' + (b === cur ? ' selected' : '') + '>' + U.esc(b) + '</option>'; }).join('') +
-          '<option value="__other"' + (isOther ? ' selected' : '') + '>Ban khác (nhập tên)…</option>';
+        sel.innerHTML = '<option value="">— Chọn Ban / địa điểm —</option>' + bans.map(function (b) { return '<option' + (b === cur ? ' selected' : '') + '>' + U.esc(b) + '</option>'; }).join('') +
+          '<option value="__other"' + (isOther ? ' selected' : '') + '>Địa điểm khác (tự điền)…</option>';
         const other = document.createElement('input');
         other.type = 'text'; other.placeholder = f.placeholder || 'Nhập tên Ban'; other.value = isOther ? cur : '';
-        other.hidden = !isOther; other.setAttribute('aria-label', 'Tên Ban khác');
+        other.hidden = !isOther; other.setAttribute('aria-label', 'Đơn vị tiếp nhận tại địa điểm khác');
         sel.addEventListener('change', function () {
           if (sel.value === '__other') { other.hidden = false; other.focus(); onChange(f.key, other.value); }
           else { other.hidden = true; onChange(f.key, sel.value); }
@@ -1054,7 +1054,7 @@
     { legend: 'Ký hiệu văn bản', items: [['khCV', 'Công văn của Trung tâm'], ['khTTrTT', 'Tờ trình của Trung tâm'], ['khTTrBHL', 'Tờ trình của Ban huấn luyện'], ['khBC', 'Báo cáo của Ban huấn luyện'], ['khBB', 'Biên bản của Phòng']] },
     { legend: 'Nơi nhận — dòng Lưu', items: [['luu', 'Lưu (VD: VT, QLHL)'], ['nguoiSoan', 'Viết tắt tên người soạn (VD: NVA)'], ['soBanLuu', 'Số bản lưu (VD: 02)']] },
     { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (BM.QLHL.12)', 'textarea']] },
-    { legend: 'Danh sách Ban quản lý cơ sở (để chọn khi đội tập huấn tại các Ban)', items: [['bans', 'Mỗi dòng một Ban — sửa đúng tên chính thức', 'textarea']] },
+    { legend: 'Danh sách Ban quản lý cơ sở (Đà Lạt, Cần Thơ, Mũi Né)', items: [['bans', 'Mỗi dòng một Ban. Địa điểm khác (Hải Phòng, An Giang…) không thuộc danh sách: người dùng chọn “Địa điểm khác” và tự điền', 'textarea']] },
     { legend: 'Giao diện', items: [['theme', 'Chế độ màu', 'select', [['auto', 'Theo thiết bị'], ['light', 'Sáng'], ['dark', 'Tối']]]] }
   ];
   function sGet(path) { return path.split('.').reduce(function (o, k) { return o ? o[k] : undefined; }, st.settings); }
@@ -1117,7 +1117,7 @@
       '<li><b>BM.QLHL.03</b> – HLV nghỉ 01 – 02 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
       '<li><b>BM.QLHL.04</b> – HLV nghỉ từ 03 ngày: Ban Giám đốc phê duyệt.</li>' +
       '</ul><p class="muted">Phần mềm tự tính số ngày và gợi ý chuyển đúng mẫu.</p></div>' +
-      '<div class="sec"><h4>2. Đội tập huấn tại Thủ Đức hay tại các Ban</h4><p>Đội tại các Ban dùng mẫu 07, 09, 11 (đội tại Thủ Đức dùng 06, 08, 10). Bấm nút <b>“Đội tập huấn tại”</b> để chuyển; nơi nhận và khối ký tự đổi từ ' + U.esc(S.phongNNNgan) + ' sang Ban Quản lý cơ sở.</p></div>' +
+      '<div class="sec"><h4>2. Đội tập huấn tại Thủ Đức hay tại các Ban</h4><p>Các Ban: Đà Lạt, Cần Thơ, Mũi Né. Đội tại các Ban hoặc địa điểm khác dùng mẫu 07, 09, 11 (đội tại Thủ Đức dùng 06, 08, 10). Bấm nút <b>“Đội tập huấn tại”</b> để chuyển, rồi chọn Ban; nơi khác (Hải Phòng, An Giang…) chọn <b>“Địa điểm khác”</b> và tự điền đơn vị tiếp nhận. Nơi nhận và khối ký tự đổi từ ' + U.esc(S.phongNNNgan) + ' sang đơn vị đã chọn.</p></div>' +
       '<div class="sec"><h4>3. Số, ký hiệu và bản chính thức</h4><p>Mã BM.QLHL.xx chỉ dùng quản lý trong SOP. Để trống ô <b>Số văn bản</b> cho Văn thư cấp số. Chọn <b>Bản chính thức</b> để tự xoá mã biểu mẫu, các số chỉ dẫn (1), (2)… và trang Lưu ý.</p></div>' +
       '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
       '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +

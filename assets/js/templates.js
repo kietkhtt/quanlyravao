@@ -105,8 +105,8 @@
     { key: 'so_qd', label: 'Số Quyết định tập huấn', type: 'docno', suffix: '/QĐ-TDTTVN', required: true, placeholder: 'VD: 125', half: true },
     { key: 'ngay_qd', label: 'Ngày Quyết định tập huấn', type: 'date', required: true, half: true }
   ];
-  const fBan = { key: 'ten_ban', label: 'Chọn Ban quản lý cơ sở', type: 'ban', required: true, placeholder: 'Nhập tên Ban' };
-  const fCoSo = { key: 'co_so', label: 'Nơi đội đang tập huấn', type: 'radio', options: [{ value: 'thuduc', label: 'Trụ sở Thủ Đức, TP.HCM' }, { value: 'ban', label: 'Tại các Ban' }], default: 'thuduc' };
+  const fBan = { key: 'ten_ban', label: 'Ban quản lý cơ sở / địa điểm tập huấn', type: 'ban', required: true, placeholder: 'Nhập đơn vị tiếp nhận (VD: Trung tâm … Hải Phòng)', help: 'Ban: Đà Lạt, Cần Thơ, Mũi Né. Nơi khác chọn “Địa điểm khác” và tự điền.' };
+  const fCoSo = { key: 'co_so', label: 'Nơi đội đang tập huấn', type: 'radio', options: [{ value: 'thuduc', label: 'Trụ sở Thủ Đức, TP.HCM' }, { value: 'ban', label: 'Tại các Ban / địa điểm khác' }], default: 'thuduc' };
   const fHlvKy = { key: 'ten_hlv', label: 'Họ tên HLV ký tờ trình', type: 'text', placeholder: 'Để trống nếu ký tay sau' };
 
   const T = [];
@@ -760,7 +760,7 @@
       { key: 'dg2', label: '2. Kỹ chiến thuật, thể lực, tâm lý, tác phong', type: 'textarea', required: true },
       { key: 'dg3', label: '3. Công tác tổ chức giải (sân bãi, trọng tài…)', type: 'textarea' },
       { key: 'dg4', label: '4. Đề xuất, kiến nghị', type: 'textarea' },
-      { group: 'Ký' }, fHlvKy, fSo, fNgay()
+      { group: 'Ký' }, fHlvKy, fNgay()
     ],
     sample: { doi_tuyen: 'Cầu lông', so_qd: '145', ten_giai: 'Giải Vô địch Cầu lông các cây vợt xuất sắc quốc gia năm 2026', dia_diem: 'Nhà thi đấu TDTT tỉnh Bắc Ninh', thanh_phan: [{ ho_ten: 'Nguyễn Văn H', chuc_danh: 'HLV' }, { ho_ten: 'Trần Thị L', chuc_danh: 'VĐV' }], ket_qua: [{ ho_ten: 'Trần Thị L', noi_dung: 'Đơn nữ', huy_chuong: 'HCV' }] },
     fileName: function (d) { return 'Bao cao ket qua giai - ' + (d.doi_tuyen || ''); },
@@ -792,9 +792,9 @@
       blocks.push(M.sign([[{ lines: [S.phongQLHLTat], sub: ['(Ký xác nhận)'] }, { pre: placeDate2(d, S), lines: ['TM. BAN HUẤN LUYỆN', 'HUẤN LUYỆN VIÊN'], name: [d.ten_hlv || ' '] }]]));
       return {
         formCode: 'BM.QLHL.16',
-        header: { left: orgTeam(S, d), number: number(d, S.khBC, 2), date: placeDate(d, S) },
+        header: { left: orgTeam(S, d), date: placeDate(d, S) },
         blocks: blocks,
-        notes: [NOTE_1, '(2) Số, ký hiệu báo cáo: để trống phần số, Văn thư cấp khi ban hành; ký hiệu “BC-BHL” = Báo cáo của Ban huấn luyện đội tuyển. Phòng QLHL&CTCT giữ vai trò nhận báo cáo và ký xác nhận.', NOTE_END]
+        notes: [NOTE_1, '(2) Báo cáo của Ban huấn luyện đội tuyển không ghi số. Phòng QLHL&CTCT nhận báo cáo và ký xác nhận.', NOTE_END]
       };
     }
   });
