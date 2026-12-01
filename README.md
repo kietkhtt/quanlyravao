@@ -1,0 +1,71 @@
+# Soạn thảo văn bản QLHL (phiên bản 2)
+
+Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý huấn luyện và Công tác chính trị, Trung tâm Huấn luyện thể thao quốc gia. Văn bản trình bày theo Nghị định 30/2020/NĐ-CP.
+
+- Chạy hoàn toàn trên trình duyệt (máy tính, iPhone, Android). Không cần máy chủ, không cần cài đặt.
+- File Word (.docx) được tạo ngay trên máy. Dữ liệu cá nhân của HLV, VĐV không gửi lên mạng.
+- Bản xem trước và file Word dùng chung một bộ dựng nên luôn giống nhau.
+
+## Cách dùng
+
+1. Mở `index.html` (hoặc đường dẫn đã triển khai).
+2. **Soạn thảo**: chọn biểu mẫu → nhập thông tin → xem trước → **Xuất Word** hoặc **In / PDF**.
+3. Ô bắt buộc có dấu `*`. Nếu còn thiếu, chỗ thiếu được tô vàng trên văn bản và phần mềm hỏi lại trước khi xuất.
+4. **Bản chính thức** (mặc định): tự xoá mã BM.QLHL.xx, các số chỉ dẫn (1), (2) và trang Lưu ý. Bỏ chọn để có **bản hướng dẫn**.
+5. **Lưu nháp** (Ctrl+S): lưu để soạn tiếp. Dữ liệu đang nhập cũng được tự lưu.
+6. **Sao lưu / Khôi phục** (tab Bản nháp): chuyển dữ liệu giữa laptop và điện thoại.
+7. **Cài đặt**: người ký, tên phòng, ký hiệu văn bản, căn cứ pháp lý, danh sách các Ban.
+8. **Biểu mẫu → Thêm biểu mẫu Word**: tải lên file .docx có các trường dạng `{ho_ten}`, `{doi_tuyen}`; phần mềm tự tạo ô nhập.
+
+## Danh sách biểu mẫu
+
+| STT | Mã | Tên |
+|---|---|---|
+| 1 | BM.QLHL.01 | Đơn xin nghỉ phép VĐV (trên 03 ngày) |
+| 2 | BM.QLHL.02 | Đơn xin nghỉ phép VĐV (01 – 03 ngày) |
+| 3 | BM.QLHL.03 | Đơn xin nghỉ phép HLV (01 – 02 ngày) |
+| 4 | BM.QLHL.04 | Đơn xin nghỉ phép HLV (từ 03 ngày) |
+| 5 | BM.QLHL.05 | Công văn phúc đáp địa phương |
+| 6 | BM.QLHL.06/07 | Tờ trình thi đấu giao hữu (Thủ Đức / các Ban) |
+| 7 | BM.QLHL.08/09 | Tờ trình tập luyện ngày Lễ, Chủ nhật (Thủ Đức / các Ban) |
+| 8 | BM.QLHL.10/11 | Tờ trình HLV đi quan sát giải (Thủ Đức / các Ban) |
+| 9 | BM.QLHL.12 | Tờ trình thôi tập huấn gửi Cục TDTT |
+| 10 | BM.QLHL.13 | Công văn thông báo thôi tập huấn gửi Sở |
+| 11 | BM.QLHL.15 | Công văn tập trung (triệu tập) HLV, VĐV |
+| 12 | BM.QLHL.16 | Báo cáo kết quả giải |
+| 13 | BM.QLHL.17 | Biên bản nhắc nhở 17A / 17B |
+
+## Các lỗi của bản cũ đã khắc phục
+
+| STT | Lỗi ở bản cũ | Cách xử lý ở bản mới |
+|---|---|---|
+| 1 | Bản xem trước khác file Word (khác nơi nhận, khối ký, nội dung) | Một mô hình văn bản dùng chung cho xem trước và Word |
+| 2 | Lấy **số Quyết định tập huấn** in thành **số văn bản** ở phần đầu | Ô “Số” để trống cho Văn thư cấp số, hoặc nhập riêng |
+| 3 | Tên phòng sai (“Phòng QLNN và Y học thể thao”) | Theo file mẫu V1 (“Nuôi dưỡng vận động viên”), sửa được trong Cài đặt |
+| 4 | Bản nháp lưu chung trên máy chủ: người khác xem được, có thể mất khi máy chủ khởi động lại | Lưu trên máy người dùng, có sao lưu ra file |
+| 5 | Biểu mẫu tải lên, thay file không được lưu lâu dài trên máy chủ | Lưu trong trình duyệt (IndexedDB), giữ 01 bản cũ khi thay file |
+| 6 | Gõ dấu `"` hoặc `<` làm vỡ ô nhập, mất con trỏ khi gõ | Dựng ô nhập bằng DOM, mọi nội dung được mã hoá an toàn |
+| 7 | BM.QLHL.15: cột “Chức vụ” luôn trống (sai tên trường) | Sửa đúng trường, có kiểm thử tự động |
+| 8 | Ngày tháng ghi sai NĐ 30 (VD: “tháng 03”) | Chỉ thêm số 0 với ngày < 10 và tháng 1, 2 |
+| 9 | Tên đội in hoa trong nội dung (“đội tuyển CỬ TẠ quốc gia”) | Chỉ in hoa ở phần tên đơn vị |
+| 10 | Không kiểm tra số ngày nghỉ đúng mẫu | Tự tính số ngày, gợi ý chuyển đúng mẫu BM.01–04 |
+| 11 | BM.QLHL.06: đề nghị giữ chế độ cả khi quá 06 ngày | Cảnh báo theo SOP, bỏ đề nghị bằng 1 nút |
+| 12 | BM.QLHL.08/09: không đếm số HLV, VĐV, không kiểm tra ngày Chủ nhật | Tự đếm từ danh sách, cảnh báo ngày không phải Chủ nhật |
+| 13 | BM.QLHL.12: thiếu căn cứ QĐ 282, căn cứ Tờ trình BHL | Chọn trường hợp, phần mềm tự thêm/bớt căn cứ theo Lưu ý của mẫu |
+| 14 | Danh sách kèm theo không tự lập khi đủ số người | BM.12 (≥ 04 người), BM.13 (≥ 03 người), BM.10/11 (≥ 02 HLV) tự lập |
+| 15 | Biên bản: giờ kết thúc = giờ bắt đầu + 1 (có thể ra “24 giờ”) | Nhập giờ kết thúc riêng, kiểm tra hợp lệ |
+| 16 | Báo cáo kết quả giải phải tự cộng huy chương | Tự đếm HCV, HCB, HCĐ từ bảng kết quả |
+| 17 | Màn hình điện thoại bị tràn ngang, khổ A4 không co giãn | Chuyển “Nhập liệu / Xem trước”, A4 tự co theo màn hình |
+| 18 | Phụ thuộc thư viện CDN không cố định phiên bản | Thư viện đặt sẵn trong thư mục `vendor/` |
+
+## Triển khai
+
+Đây là trang tĩnh. Có thể đưa lên Vercel, Netlify hoặc GitHub Pages bằng cách trỏ vào thư mục gốc. Không cần lệnh build.
+
+## Cấu trúc mã
+
+- `assets/js/templates.js`: nội dung 16 biểu mẫu (sửa câu chữ ở đây).
+- `assets/js/model.js`: bộ dựng xem trước và file Word.
+- `assets/js/data.js`: danh bạ 34 tỉnh/thành, Trung tâm TDTT, đội tuyển, liên đoàn.
+- `assets/js/app.js`: giao diện.
+- `vendor/`: thư viện `docx` 9.5.1, `docxtemplater` 3.60.0, `pizzip` 3.1.8 (mã nguồn mở, kèm file giấy phép).

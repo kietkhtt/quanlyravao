@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Soạn thảo văn bản QLHL</title>
+  <meta name="description" content="Phần mềm soạn thảo văn bản theo SOP của Phòng Quản lý huấn luyện và Công tác chính trị — Trung tâm Huấn luyện thể thao quốc gia. Chuẩn Nghị định 30/2020/NĐ-CP.">
+  <meta name="theme-color" content="#16306b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2316306b'/%3E%3Cpath d='M10 7h9l5 5v13H10z' fill='%23fff'/%3E%3Cpath d='M13 16h8M13 19.5h8M13 23h5' stroke='%2316306b' stroke-width='1.6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Bỏ qua thanh điều hướng</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M6 3h8l5 5v13H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M14 3v5h5M9 13h7M9 16.5h7M9 20h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <div class="brand-title">Soạn thảo văn bản QLHL</div>
+        <div class="brand-sub">Phòng Quản lý huấn luyện và Công tác chính trị · Chuẩn NĐ 30/2020/NĐ-CP</div>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Chức năng">
+      <button role="tab" data-tab="draft" aria-selected="true">Soạn thảo</button>
+      <button role="tab" data-tab="forms">Biểu mẫu <span class="pill" id="cnt-forms">0</span></button>
+      <button role="tab" data-tab="contacts">Danh bạ</button>
+      <button role="tab" data-tab="drafts">Bản nháp &amp; Lịch sử <span class="pill" id="cnt-drafts">0</span></button>
+      <button role="tab" data-tab="settings">Cài đặt</button>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- ============ SOẠN THẢO ============ -->
+    <section class="view" id="view-draft" role="tabpanel">
+      <div class="mobile-switch" role="group" aria-label="Chế độ hiển thị">
+        <button data-pane="form" class="on">Nhập liệu</button>
+        <button data-pane="preview">Xem trước</button>
+      </div>
+      <div class="workspace">
+        <aside class="pane pane-form" id="pane-form">
+          <div class="picker">
+            <label for="tpl-search" class="lbl">Biểu mẫu</label>
+            <div class="combo">
+              <button class="combo-btn" id="tpl-btn" aria-haspopup="listbox" aria-expanded="false">
+                <span class="code" id="tpl-code">—</span>
+                <span class="name" id="tpl-name">Chọn biểu mẫu</span>
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5 8l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+              </button>
+              <div class="combo-pop" id="tpl-pop" hidden>
+                <input id="tpl-search" type="search" placeholder="Tìm theo tên, mã, nhóm…" autocomplete="off">
+                <div class="combo-list" id="tpl-list" role="listbox"></div>
+              </div>
+            </div>
+            <div class="tpl-meta" id="tpl-meta"></div>
+          </div>
+
+          <div class="form-tools">
+            <button class="btn ghost sm" id="btn-sample" title="Điền dữ liệu ví dụ để xem thử">Điền dữ liệu mẫu</button>
+            <button class="btn ghost sm" id="btn-clear" title="Xoá toàn bộ dữ liệu đã nhập của biểu mẫu này">Làm mới</button>
+            <span class="autosave" id="autosave" aria-live="polite"></span>
+          </div>
+
+          <form id="form" class="form" autocomplete="off" novalidate></form>
+
+          <div class="checks" id="checks" aria-live="polite"></div>
+
+          <div class="actions">
+            <label class="mode">
+              <input type="checkbox" id="clean" checked>
+              <span><b>Bản chính thức</b> (xoá mã BM, số chỉ dẫn và trang Lưu ý)</span>
+            </label>
+            <div class="action-row">
+              <button class="btn primary" id="btn-docx">
+                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                Xuất Word (.docx)
+              </button>
+              <button class="btn" id="btn-print" title="In hoặc lưu PDF">In / PDF</button>
+              <button class="btn" id="btn-save">Lưu nháp</button>
+            </div>
+          </div>
+        </aside>
+
+        <section class="pane pane-preview" id="pane-preview" aria-label="Xem trước văn bản">
+          <div class="preview-bar">
+            <span class="muted">Xem trước khổ A4 — khớp với file Word</span>
+            <div class="zoom">
+              <button class="btn ghost sm" id="zoom-out" aria-label="Thu nhỏ">−</button>
+              <span id="zoom-val">Vừa khung</span>
+              <button class="btn ghost sm" id="zoom-in" aria-label="Phóng to">+</button>
+            </div>
+          </div>
+          <div class="preview-scroll" id="preview-scroll">
+            <div class="pages-wrap" id="pages-wrap"><div class="pages doc" id="pages"></div></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============ BIỂU MẪU ============ -->
+    <section class="view" id="view-forms" role="tabpanel" hidden>
+      <div class="view-head">
+        <div>
+          <h1>Danh mục biểu mẫu</h1>
+          <p class="muted">16 biểu mẫu SOP chuẩn của Phòng (dựng sẵn, không cần file gốc) và các biểu mẫu Word do Anh/Chị tự thêm.</p>
+        </div>
+        <div class="head-actions">
+          <input type="search" id="forms-search" placeholder="Tìm biểu mẫu…">
+          <select id="forms-cat" aria-label="Lọc theo nhóm"></select>
+          <button class="btn primary" id="btn-add-custom">+ Thêm biểu mẫu Word</button>
+        </div>
+      </div>
+      <div class="cards" id="forms-grid"></div>
+    </section>
+
+    <!-- ============ DANH BẠ ============ -->
+    <section class="view" id="view-contacts" role="tabpanel" hidden>
+      <div class="view-head">
+        <div>
+          <h1>Danh bạ dùng chung</h1>
+          <p class="muted">34 tỉnh, thành phố sau sắp xếp đơn vị hành chính; Sở, Trung tâm TDTT, đội tuyển, liên đoàn. Gõ tên tỉnh cũ (VD: Bình Dương, Bến Tre) để tìm tỉnh mới.</p>
+        </div>
+        <div class="head-actions">
+          <input type="search" id="ct-search" placeholder="Tìm đơn vị, tỉnh cũ/mới, đội tuyển…">
+          <button class="btn" id="btn-add-contact">+ Thêm mục</button>
+        </div>
+      </div>
+      <div class="chips" id="ct-cats"></div>
+      <div id="ct-list"></div>
+    </section>
+
+    <!-- ============ BẢN NHÁP ============ -->
+    <section class="view" id="view-drafts" role="tabpanel" hidden>
+      <div class="view-head">
+        <div>
+          <h1>Bản nháp &amp; Lịch sử</h1>
+          <p class="muted">Dữ liệu lưu ngay trên trình duyệt của máy này, không gửi lên máy chủ. Dùng “Sao lưu” để chuyển sang máy khác.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn" id="btn-backup">Sao lưu (.json)</button>
+          <label class="btn" for="restore-file">Khôi phục</label>
+          <input type="file" id="restore-file" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <h2 class="sub">Bản nháp</h2>
+      <div id="drafts-list"></div>
+      <h2 class="sub">Lịch sử xuất văn bản</h2>
+      <div id="history-list"></div>
+    </section>
+
+    <!-- ============ CÀI ĐẶT ============ -->
+    <section class="view" id="view-settings" role="tabpanel" hidden>
+      <div class="view-head">
+        <div>
+          <h1>Cài đặt</h1>
+          <p class="muted">Thông tin dùng chung cho mọi văn bản. Thay đổi được áp dụng ngay vào bản xem trước.</p>
+        </div>
+        <div class="head-actions">
+          <button class="btn" id="btn-reset-settings">Khôi phục mặc định</button>
+        </div>
+      </div>
+      <form id="settings-form" class="settings" autocomplete="off"></form>
+    </section>
+  </main>
+
+  <!-- Khu vực in -->
+  <div id="print-root" class="doc" aria-hidden="true"></div>
+
+  <!-- Hộp thoại -->
+  <dialog id="dlg" class="dlg">
+    <form method="dialog" class="dlg-body" id="dlg-body"></form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="vendor/docx.iife.js"></script>
+  <script src="vendor/pizzip.min.js"></script>
+  <script src="vendor/docxtemplater.min.js"></script>
+  <script src="assets/js/util.js"></script>
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/model.js"></script>
+  <script src="assets/js/templates.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,1207 @@
+/* Ứng dụng Soạn thảo văn bản QLHL — điều khiển giao diện. */
+(function () {
+  'use strict';
+  const U = window.U, M = window.DocModel, DATA = window.QLHL_DATA, H = window.QLHL_HELPERS;
+  const BUILTIN = window.QLHL_TEMPLATES;
+  const $ = function (s, r) { return (r || document).querySelector(s); };
+  const $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ================= CÀI ĐẶT MẶC ĐỊNH ================= */
+  const DEFAULT_SETTINGS = {
+    capTren: 'CỤC THỂ DỤC THỂ THAO VIỆT NAM',
+    donVi: 'TRUNG TÂM HUẤN LUYỆN\nTHỂ THAO QUỐC GIA',
+    tenTrungTam: 'Trung tâm Huấn luyện thể thao quốc gia',
+    diaDanh: 'Tp. Hồ Chí Minh',
+    signer: { quyenHan: 'KT. GIÁM ĐỐC', chucVu: 'PHÓ GIÁM ĐỐC', hoTen: 'Nguyễn Ngọc Long' },
+    phongQLHL: 'Phòng Quản lý huấn luyện và Công tác chính trị',
+    phongQLHLTat: 'PHÒNG QLHL&CTCT',
+    phongNN: 'Phòng Quản lý Nhà nghỉ và Nuôi dưỡng vận động viên',
+    phongNNNgan: 'Phòng Quản lý Nhà nghỉ và Nuôi dưỡng VĐV',
+    phongNNTat: 'PHÒNG QLNN&ND VĐV',
+    phongNNNoiNhan: 'Phòng QLNN&ND VĐV',
+    phongHCTH: 'Phòng Hành chính - Tổng hợp',
+    phongHCTHTat: 'PHÒNG HC,TH',
+    khCV: 'HLTTQG-QLHL', khTTrBHL: 'TTr-BHL', khTTrTT: 'TTr-HLTTQG', khBC: 'BC-BHL', khBB: 'BB-QLHL',
+    luu: 'VT, QLHL', nguoiSoan: '', soBanLuu: '02',
+    canCu18: 'Quyết định số 18/QĐ-TDTTVN ngày 14 tháng 3 năm 2025 của Cục trưởng Cục Thể dục thể thao Việt Nam quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Trung tâm Huấn luyện thể thao quốc gia',
+    canCu282: 'Quyết định số 282/QĐ-TDTTVN ngày 21 tháng 4 năm 2026 của Cục trưởng Cục Thể dục thể thao Việt Nam về việc ban hành Quy định thành lập đội thể thao quốc gia',
+    bans: '',
+    theme: 'auto'
+  };
+  function mergeSettings(s) {
+    const out = U.clone(DEFAULT_SETTINGS);
+    if (s && typeof s === 'object') {
+      Object.keys(out).forEach(function (k) {
+        if (k === 'signer') out.signer = Object.assign(out.signer, s.signer || {});
+        else if (s[k] != null) out[k] = s[k];
+      });
+    }
+    return out;
+  }
+
+  /* ================= TRẠNG THÁI ================= */
+  const st = {
+    settings: mergeSettings(U.store.get('settings', null)),
+    work: U.store.get('work', {}),            // dữ liệu đang soạn theo từng biểu mẫu
+    tplId: U.store.get('lastTpl', 'BM_QLHL_02'),
+    clean: U.store.get('clean', true),
+    zoom: 'fit',
+    customs: U.store.get('customs', []),      // biểu mẫu Word tự thêm (metadata)
+    extras: U.store.get('contacts', []),      // danh bạ bổ sung [{cat, text}]
+    drafts: U.store.get('drafts', []),
+    history: U.store.get('history', []),
+    currentDraftId: null,
+    customCache: {}                           // id -> {zip text paragraphs}
+  };
+
+  function allTemplates() { return BUILTIN.concat(st.customs.map(customToTemplate)); }
+  function getTpl(id) { return allTemplates().find(function (t) { return t.id === id; }); }
+  function tpl() { return getTpl(st.tplId) || BUILTIN[0]; }
+
+  /* ================= THÔNG BÁO ================= */
+  let toastTimer = null;
+  function toast(msg, isErr) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'toast'; }, 3200);
+  }
+
+  // Hộp thoại dùng chung. buttons: [{label, value, primary, danger}]
+  function dialog(html, buttons) {
+    return new Promise(function (resolve) {
+      const dlg = $('#dlg'), body = $('#dlg-body');
+      body.innerHTML = html + '<div class="dlg-actions">' + buttons.map(function (b) {
+        return '<button class="btn' + (b.primary ? ' primary' : '') + (b.danger ? ' danger' : '') + '" value="' + U.esc(b.value) + '">' + U.esc(b.label) + '</button>';
+      }).join('') + '</div>';
+      function done() { dlg.removeEventListener('close', done); resolve(dlg.returnValue || 'cancel'); }
+      dlg.returnValue = 'cancel';
+      dlg.addEventListener('close', done);
+      dlg.showModal();
+      const first = body.querySelector('input,select,textarea') || body.querySelector('.btn.primary');
+      if (first) first.focus();
+    });
+  }
+
+  /* ================= THEME ================= */
+  function applyTheme() {
+    const t = st.settings.theme;
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+    else document.documentElement.removeAttribute('data-theme');
+  }
+
+  /* ================= DANH SÁCH GỢI Ý (datalist) ================= */
+  function shortProvince(ten) { return ten.replace(/^(Thành phố|Tỉnh)\s+/i, '').replace(/^Hồ Chí Minh$/, 'TP. Hồ Chí Minh'); }
+  function extrasOf(cat) { return st.extras.filter(function (e) { return e.cat === cat; }).map(function (e) { return e.text; }); }
+  function lists() {
+    const so = DATA.tinhThanh.map(function (t) { return t.so; });
+    return {
+      team: DATA.doiTuyen.concat(extrasOf('doituyen')),
+      so: so.concat(DATA.trungTamTDTT, DATA.theThaoNganh, DATA.lienDoan, extrasOf('so'), extrasOf('trungtam'), extrasOf('nganh'), extrasOf('liendoan'), extrasOf('khac')),
+      unit: DATA.tinhThanh.map(function (t) { return shortProvince(t.ten); }).concat(DATA.theThaoNganh, DATA.trungTamTDTT, extrasOf('trungtam'), extrasOf('nganh'), extrasOf('khac')),
+      ban: String(st.settings.bans || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean)
+    };
+  }
+  function renderDatalists() {
+    const L = lists();
+    let host = $('#datalists');
+    if (!host) { host = document.createElement('div'); host.id = 'datalists'; host.hidden = true; document.body.appendChild(host); }
+    host.innerHTML = Object.keys(L).map(function (k) {
+      return '<datalist id="dl-' + k + '">' + Array.from(new Set(L[k])).map(function (v) { return '<option value="' + U.esc(v) + '">'; }).join('') + '</datalist>';
+    }).join('');
+  }
+
+  // Tìm Sở theo đơn vị/tỉnh (kể cả tên tỉnh cũ trước sáp nhập)
+  function soFromUnit(unit) {
+    const f = U.fold(unit);
+    if (!f) return '';
+    let hit = null;
+    DATA.tinhThanh.forEach(function (t) {
+      if (hit) return;
+      const names = [shortProvince(t.ten)].concat(t.diaBanCu);
+      if (names.some(function (n) { const x = U.fold(n).replace(/^tp\.?\s*/, ''); return x && (f === x || f.indexOf(x) >= 0); })) hit = t;
+    });
+    return hit ? hit.so : '';
+  }
+
+  /* ================= DỮ LIỆU BIỂU MẪU ================= */
+  function visibleFields(t, d) {
+    return (t.fields || []).filter(function (f) { return !f.group && (!f.showIf || f.showIf(d)); });
+  }
+  function ensureDefaults(t, d) {
+    (t.fields || []).forEach(function (f) {
+      if (f.group || !f.key) return;
+      if (d[f.key] === undefined) {
+        if (f.defaultToday) d[f.key] = U.todayISO();
+        else if (f.default !== undefined) d[f.key] = U.clone(f.default);
+        else if (f.type === 'people' || f.type === 'tags' || f.type === 'dates') d[f.key] = [];
+      }
+    });
+    return d;
+  }
+  function data() {
+    const t = tpl();
+    if (!st.work[t.id]) st.work[t.id] = {};
+    return ensureDefaults(t, st.work[t.id]);
+  }
+  // Dữ liệu dùng để dựng văn bản: thêm giá trị tự động cho trường để trống
+  function filled(t, d) {
+    const out = U.clone(d);
+    (t.fields || []).forEach(function (f) {
+      if (f.auto && isEmpty(out[f.key])) {
+        const v = f.auto(out, st.settings);
+        if (v) out[f.key] = v;
+      }
+    });
+    return out;
+  }
+  function isEmpty(v) {
+    if (v == null) return true;
+    if (Array.isArray(v)) return !v.some(function (x) { return typeof x === 'object' && x ? Object.keys(x).some(function (k) { return String(x[k] || '').trim(); }) : String(x || '').trim(); });
+    if (typeof v === 'boolean') return false;
+    return !String(v).trim();
+  }
+  function missingFields(t, d) {
+    const fd = filled(t, d);
+    return visibleFields(t, d).filter(function (f) {
+      const req = f.required || (f.requiredIf && f.requiredIf(d));
+      return req && isEmpty(fd[f.key]);
+    });
+  }
+
+  let saveTimer = null;
+  function persistWork() {
+    clearTimeout(saveTimer);
+    $('#autosave').textContent = 'Đang lưu…';
+    saveTimer = setTimeout(function () {
+      const ok = U.store.set('work', st.work);
+      $('#autosave').textContent = ok ? 'Đã tự lưu ' + U.nowStamp().slice(-5) : 'Không lưu được (bộ nhớ trình duyệt đầy/bị chặn)';
+    }, 400);
+  }
+
+  /* ================= CHỌN BIỂU MẪU ================= */
+  function renderPicker() {
+    const t = tpl();
+    $('#tpl-code').textContent = t.code;
+    $('#tpl-name').textContent = t.title;
+    const meta = $('#tpl-meta');
+    let html = U.esc(t.description || '') + '<div class="tags">' +
+      '<span class="tag">Nhóm: ' + U.esc(t.category) + '</span>' +
+      (t.target ? '<span class="tag">Đơn vị lập: ' + U.esc(t.target) + '</span>' : '') +
+      (t.approver ? '<span class="tag">Duyệt/ký: ' + U.esc(t.approver) + '</span>' : '') + '</div>';
+    if (t.sibling) {
+      html += '<div class="sibling" role="group" aria-label="Nơi đội tập huấn"><span class="muted" style="align-self:center">Đội tập huấn tại:</span>' +
+        '<button class="btn sm' + (t.place === 'thuduc' ? ' on' : '') + '" data-place="thuduc">Trụ sở Thủ Đức</button>' +
+        '<button class="btn sm' + (t.place === 'ban' ? ' on' : '') + '" data-place="ban">Các Ban</button></div>';
+    }
+    meta.innerHTML = html;
+    $$('[data-place]', meta).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.dataset.place !== t.place) switchTemplate(t.sibling, true);
+      });
+    });
+  }
+
+  function renderTplList(filter) {
+    const list = $('#tpl-list');
+    const f = U.fold(filter || '');
+    const groups = {};
+    allTemplates().forEach(function (t) {
+      if (f && U.fold(t.code + ' ' + t.title + ' ' + t.category + ' ' + (t.description || '')).indexOf(f) < 0) return;
+      (groups[t.category] = groups[t.category] || []).push(t);
+    });
+    const keys = Object.keys(groups);
+    list.innerHTML = keys.length ? keys.map(function (g) {
+      return '<div class="combo-group">' + U.esc(g) + '</div>' + groups[g].map(function (t) {
+        return '<button type="button" class="combo-item' + (t.id === st.tplId ? ' active' : '') + '" role="option" data-id="' + U.esc(t.id) + '"><span class="code">' + U.esc(t.code) + '</span><span>' + U.esc(t.title) + '</span></button>';
+      }).join('');
+    }).join('') : '<div class="muted" style="padding:10px">Không tìm thấy biểu mẫu phù hợp.</div>';
+  }
+
+  function openPicker(open) {
+    const pop = $('#tpl-pop'), btn = $('#tpl-btn');
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) { $('#tpl-search').value = ''; renderTplList(''); $('#tpl-search').focus(); }
+  }
+
+  function switchTemplate(id, carryData) {
+    const prev = tpl();
+    const t = getTpl(id);
+    if (!t) return;
+    if (carryData && prev && prev.id !== id) {
+      const cur = U.clone(st.work[prev.id] || {});
+      st.work[id] = Object.assign({}, st.work[id] || {}, cur);
+      if (t.place) st.work[id].co_so = t.place;
+    }
+    st.tplId = id;
+    st.currentDraftId = null;
+    U.store.set('lastTpl', id);
+    persistWork();
+    openPicker(false);
+    renderAll();
+  }
+
+  /* ================= FORM NHẬP LIỆU ================= */
+  function visKey(t, d) { return (t.fields || []).map(function (f) { return f.group || !f.showIf ? '' : (f.showIf(d) ? '1' : '0'); }).join(''); }
+
+  function renderForm() {
+    const t = tpl(), d = data();
+    const form = $('#form');
+    form.innerHTML = '';
+    if (t.custom) { renderCustomForm(t, d, form); return; }
+    const fd = filled(t, d);
+    let groupOpen = false;
+    (t.fields || []).forEach(function (f) {
+      if (f.group) { const g = document.createElement('div'); g.className = 'fgroup'; g.textContent = f.group; form.appendChild(g); groupOpen = true; return; }
+      if (f.showIf && !f.showIf(d)) return;
+      form.appendChild(fieldEl(f, d, fd));
+    });
+    void groupOpen;
+  }
+
+  function onChange(key, value, opts) {
+    const t = tpl(), d = data();
+    const before = visKey(t, d);
+    d[key] = value;
+    persistWork();
+    if ((opts && opts.rerender) || visKey(t, d) !== before) renderForm();
+    else refreshAutoHints();
+    schedulePreview();
+  }
+
+  function refreshAutoHints() {
+    const t = tpl(), d = data(), fd = filled(t, d);
+    $$('[data-auto-for]').forEach(function (el) {
+      const k = el.getAttribute('data-auto-for');
+      const v = isEmpty(d[k]) ? fd[k] : '';
+      el.textContent = v ? 'Tự động: ' + v : '';
+      const input = $('[data-key="' + k + '"]');
+      if (input && 'placeholder' in input) input.placeholder = v ? v : (input.dataset.ph || '');
+    });
+  }
+
+  function fieldEl(f, d, fd) {
+    const wrap = document.createElement('div');
+    wrap.className = 'field' + (f.half ? '' : ' full');
+    const id = 'f-' + f.key;
+    const req = f.required || (f.requiredIf && f.requiredIf(d));
+    const label = '<label class="l" for="' + id + '">' + U.esc(f.label) + (req ? '<span class="req" aria-hidden="true">*</span>' : '') + '</label>';
+    let input;
+    const listId = { team: 'dl-team', so: 'dl-so', unit: 'dl-unit', ban: 'dl-ban' }[f.type];
+    switch (f.type) {
+      case 'text': case 'team': case 'so': case 'unit': case 'ban':
+        wrap.innerHTML = label;
+        input = document.createElement('input');
+        input.type = 'text'; input.id = id; input.value = d[f.key] || '';
+        if (listId) input.setAttribute('list', listId);
+        input.dataset.ph = f.placeholder || '';
+        input.placeholder = (f.auto && isEmpty(d[f.key]) && fd[f.key]) ? fd[f.key] : (f.placeholder || '');
+        input.addEventListener('input', function () { onChange(f.key, input.value); });
+        break;
+      case 'textarea':
+        wrap.innerHTML = label;
+        input = document.createElement('textarea');
+        input.id = id; input.rows = f.rows || 3; input.value = d[f.key] || '';
+        input.placeholder = f.placeholder || '';
+        input.addEventListener('input', function () { onChange(f.key, input.value); });
+        break;
+      case 'date': case 'time':
+        wrap.innerHTML = label;
+        input = document.createElement('input');
+        input.type = f.type; input.id = id; input.value = d[f.key] || '';
+        input.addEventListener('change', function () { onChange(f.key, input.value); });
+        input.addEventListener('input', function () { onChange(f.key, input.value); });
+        break;
+      case 'select':
+        wrap.innerHTML = label;
+        input = document.createElement('select');
+        input.id = id;
+        input.innerHTML = f.options.map(function (o) { return '<option value="' + U.esc(o) + '"' + (d[f.key] === o ? ' selected' : '') + '>' + U.esc(o || '—') + '</option>'; }).join('');
+        input.addEventListener('change', function () { onChange(f.key, input.value); });
+        break;
+      case 'radio': {
+        wrap.innerHTML = '<span class="l" style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">' + U.esc(f.label) + '</span>';
+        input = document.createElement('div');
+        input.className = 'radio-group'; input.setAttribute('role', 'radiogroup');
+        f.options.forEach(function (o) {
+          const l = document.createElement('label');
+          l.innerHTML = '<input type="radio" name="' + id + '" value="' + U.esc(o.value) + '"' + (d[f.key] === o.value ? ' checked' : '') + '><span>' + U.esc(o.label) + '</span>';
+          l.querySelector('input').addEventListener('change', function () { onChange(f.key, o.value, { rerender: true }); });
+          input.appendChild(l);
+        });
+        break;
+      }
+      case 'check': {
+        input = document.createElement('label');
+        input.className = 'check';
+        input.innerHTML = '<input type="checkbox" id="' + id + '"' + (d[f.key] ? ' checked' : '') + '><span>' + U.esc(f.label) + '</span>';
+        input.querySelector('input').addEventListener('change', function (e) { onChange(f.key, e.target.checked, { rerender: true }); });
+        break;
+      }
+      case 'people': input = peopleEl(f, d); wrap.innerHTML = '<span class="l" style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">' + U.esc(f.label) + (req ? '<span class="req">*</span>' : '') + '</span>'; break;
+      case 'tags': input = tagsEl(f, d); wrap.innerHTML = '<span class="l" style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">' + U.esc(f.label) + (req ? '<span class="req">*</span>' : '') + '</span>'; break;
+      case 'dates': input = datesEl(f, d); wrap.innerHTML = '<span class="l" style="display:block;font-size:13px;font-weight:600;margin-bottom:4px">' + U.esc(f.label) + (req ? '<span class="req">*</span>' : '') + '</span>'; break;
+    }
+    input.setAttribute('data-key', f.key);
+    wrap.appendChild(input);
+    if (f.auto) {
+      const h = document.createElement('div');
+      h.className = 'auto-hint'; h.setAttribute('data-auto-for', f.key);
+      const v = isEmpty(d[f.key]) ? fd[f.key] : '';
+      h.textContent = v ? 'Tự động: ' + v : '';
+      wrap.appendChild(h);
+    }
+    if (f.help) { const h = document.createElement('div'); h.className = 'help'; h.textContent = f.help; wrap.appendChild(h); }
+    return wrap;
+  }
+
+  function peopleEl(f, d) {
+    const box = document.createElement('div');
+    box.className = 'people';
+    const list = d[f.key] = Array.isArray(d[f.key]) ? d[f.key] : [];
+    function draw() {
+      box.innerHTML = '';
+      list.forEach(function (row, i) {
+        const r = document.createElement('div');
+        r.className = 'prow';
+        r.style.gridTemplateColumns = '22px 1fr 30px';
+        const idx = document.createElement('div'); idx.className = 'idx'; idx.textContent = i + 1;
+        const cells = document.createElement('div');
+        cells.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
+        f.columns.forEach(function (c) {
+          let el;
+          if (c.type === 'select') {
+            el = document.createElement('select');
+            el.innerHTML = c.options.map(function (o) { return '<option value="' + U.esc(o) + '"' + ((row[c.key] || '') === o ? ' selected' : '') + '>' + U.esc(o || c.label) + '</option>'; }).join('');
+            if (row[c.key] === undefined) row[c.key] = c.options[0];
+            el.addEventListener('change', function () { row[c.key] = el.value; onChange(f.key, list); });
+          } else {
+            el = document.createElement('input');
+            el.type = 'text'; el.value = row[c.key] || ''; el.placeholder = c.label;
+            if (c.type === 'year') { el.inputMode = 'numeric'; el.maxLength = 4; }
+            if (c.type === 'unit') el.setAttribute('list', 'dl-unit');
+            if (c.list) { const lid = 'dl-c-' + f.key + '-' + c.key; el.setAttribute('list', lid); if (!document.getElementById(lid)) { const dl = document.createElement('datalist'); dl.id = lid; dl.innerHTML = c.list.map(function (o) { return '<option value="' + U.esc(o) + '">'; }).join(''); $('#datalists').appendChild(dl); } }
+            el.addEventListener('input', function () { row[c.key] = el.value; onChange(f.key, list); });
+          }
+          el.setAttribute('aria-label', c.label + ' (dòng ' + (i + 1) + ')');
+          el.title = c.label;
+          el.style.flex = c.wide ? '1 1 100%' : '1 1 ' + Math.max(80, (c.w || 30) * 3) + 'px';
+          el.style.minWidth = '0';
+          el.style.width = 'auto';
+          cells.appendChild(el);
+        });
+        const del = document.createElement('button');
+        del.type = 'button'; del.className = 'del'; del.innerHTML = '&times;'; del.title = 'Xoá dòng ' + (i + 1);
+        del.setAttribute('aria-label', 'Xoá dòng ' + (i + 1));
+        del.addEventListener('click', function () { list.splice(i, 1); draw(); onChange(f.key, list); });
+        r.appendChild(idx); r.appendChild(cells); r.appendChild(del);
+        box.appendChild(r);
+      });
+      const foot = document.createElement('div');
+      foot.className = 'people-foot';
+      const add = document.createElement('button');
+      add.type = 'button'; add.className = 'btn sm'; add.textContent = '+ Thêm dòng';
+      add.addEventListener('click', function () {
+        const row = {}; f.columns.forEach(function (c) { if (c.type === 'select') row[c.key] = c.options[0]; });
+        list.push(row); draw(); onChange(f.key, list);
+        const inputs = box.querySelectorAll('.prow:last-of-type input'); if (inputs[0]) inputs[0].focus();
+      });
+      const paste = document.createElement('button');
+      paste.type = 'button'; paste.className = 'btn ghost sm'; paste.textContent = 'Dán từ Excel';
+      paste.title = 'Dán nhiều dòng từ Excel/Google Sheets (các cột theo đúng thứ tự)';
+      paste.addEventListener('click', function () { pasteRows(f, list, draw); });
+      foot.appendChild(add); foot.appendChild(paste);
+      const info = document.createElement('span'); info.className = 'muted'; info.style.fontSize = '12px';
+      info.textContent = list.length ? list.length + ' dòng' : 'Chưa có dòng nào';
+      foot.appendChild(info);
+      box.appendChild(foot);
+    }
+    draw();
+    return box;
+  }
+
+  async function pasteRows(f, list, draw) {
+    const cols = f.columns.map(function (c) { return c.label; }).join(' | ');
+    const res = await dialog('<h3>Dán danh sách từ Excel</h3><p class="muted">Sao chép các ô trong Excel/Google Sheets rồi dán vào ô dưới. Thứ tự cột: <b>' + U.esc(cols) + '</b>. Không cần cột STT.</p><textarea id="paste-area" rows="8" placeholder="Dán vào đây…"></textarea>',
+      [{ label: 'Huỷ', value: 'cancel' }, { label: 'Thêm vào danh sách', value: 'ok', primary: true }]);
+    if (res !== 'ok') return;
+    const txt = ($('#paste-area') || {}).value || '';
+    let n = 0;
+    txt.split(/\r?\n/).forEach(function (line) {
+      if (!line.trim()) return;
+      let parts = line.split('\t');
+      if (parts.length === 1) parts = line.split(/\s*[;|]\s*/);
+      // bỏ cột STT nếu có
+      if (parts.length > f.columns.length && /^\d+\.?$/.test(parts[0].trim())) parts.shift();
+      const row = {};
+      f.columns.forEach(function (c, i) {
+        let v = (parts[i] || '').trim();
+        if (c.type === 'select') { const m = c.options.find(function (o) { return U.fold(o) === U.fold(v); }); v = m != null ? m : c.options[0]; }
+        row[c.key] = v;
+      });
+      list.push(row); n++;
+    });
+    draw(); onChange(f.key, list);
+    toast('Đã thêm ' + n + ' dòng.');
+  }
+
+  function tagsEl(f, d) {
+    const box = document.createElement('div');
+    box.className = 'tags';
+    const list = d[f.key] = Array.isArray(d[f.key]) ? d[f.key] : [];
+    function draw() {
+      box.innerHTML = '';
+      list.forEach(function (v, i) {
+        const r = document.createElement('div'); r.className = 'tag-row';
+        const inp = document.createElement('input'); inp.type = 'text'; inp.value = v; inp.setAttribute('list', 'dl-' + (f.listType || 'so'));
+        inp.setAttribute('aria-label', f.label + ' ' + (i + 1));
+        inp.addEventListener('input', function () { list[i] = inp.value; onChange(f.key, list); });
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'btn ghost sm'; del.innerHTML = '&times;'; del.setAttribute('aria-label', 'Xoá');
+        del.addEventListener('click', function () { list.splice(i, 1); draw(); onChange(f.key, list); });
+        r.appendChild(inp); r.appendChild(del); box.appendChild(r);
+      });
+      const foot = document.createElement('div'); foot.className = 'tag-row';
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'btn sm'; add.textContent = '+ Thêm nơi nhận';
+      add.addEventListener('click', function () { list.push(''); draw(); onChange(f.key, list); const ins = box.querySelectorAll('input'); if (ins.length) ins[ins.length - 1].focus(); });
+      foot.appendChild(add);
+      if (f.suggestFrom) {
+        const sug = document.createElement('button'); sug.type = 'button'; sug.className = 'btn ghost sm'; sug.textContent = 'Lấy từ danh sách HLV, VĐV';
+        sug.addEventListener('click', function () {
+          const ppl = (data()[f.suggestFrom] || []);
+          let added = 0, unknown = [];
+          ppl.forEach(function (p) {
+            const so = soFromUnit(p.don_vi);
+            if (so && list.indexOf(so) < 0) { list.push(so); added++; }
+            else if (!so && p.don_vi && unknown.indexOf(p.don_vi) < 0) unknown.push(p.don_vi);
+          });
+          draw(); onChange(f.key, list);
+          toast(added ? 'Đã thêm ' + added + ' Sở.' + (unknown.length ? ' Chưa nhận diện: ' + unknown.join(', ') : '') : (unknown.length ? 'Không nhận diện được: ' + unknown.join(', ') : 'Không có Sở mới để thêm.'), !added && unknown.length > 0);
+        });
+        foot.appendChild(sug);
+      }
+      box.appendChild(foot);
+    }
+    draw();
+    return box;
+  }
+
+  function datesEl(f, d) {
+    const box = document.createElement('div');
+    box.className = 'dates';
+    const list = d[f.key] = Array.isArray(d[f.key]) ? d[f.key] : [];
+    if (!list.length) list.push('');
+    function draw() {
+      box.innerHTML = '';
+      list.forEach(function (v, i) {
+        const r = document.createElement('div'); r.className = 'tag-row';
+        const inp = document.createElement('input'); inp.type = 'date'; inp.value = v || '';
+        inp.setAttribute('aria-label', 'Ngày ' + (i + 1));
+        const wd = document.createElement('span'); wd.className = 'muted'; wd.style.cssText = 'font-size:12px;min-width:64px'; wd.textContent = U.weekdayName(v);
+        inp.addEventListener('change', function () { list[i] = inp.value; wd.textContent = U.weekdayName(inp.value); onChange(f.key, list); });
+        const del = document.createElement('button'); del.type = 'button'; del.className = 'btn ghost sm'; del.innerHTML = '&times;'; del.setAttribute('aria-label', 'Xoá ngày');
+        del.addEventListener('click', function () { list.splice(i, 1); if (!list.length) list.push(''); draw(); onChange(f.key, list); });
+        r.appendChild(inp); r.appendChild(wd); r.appendChild(del); box.appendChild(r);
+      });
+      const add = document.createElement('button'); add.type = 'button'; add.className = 'btn sm'; add.textContent = '+ Thêm ngày';
+      add.addEventListener('click', function () { list.push(''); draw(); });
+      box.appendChild(add);
+    }
+    draw();
+    return box;
+  }
+
+  /* ================= KIỂM TRA ================= */
+  function computeChecks() {
+    const t = tpl(), d = data();
+    const out = [];
+    const miss = missingFields(t, d);
+    if (miss.length) out.push({ level: 'warn', msg: 'Còn ' + miss.length + ' mục chưa nhập: ' + miss.map(function (f) { return f.label; }).join(', ') + '. Chỗ thiếu được tô vàng trên văn bản.', missing: miss });
+    if (t.check) { try { (t.check(filled(t, d), st.settings) || []).forEach(function (c) { out.push(c); }); } catch (e) { console.error(e); } }
+    if (!out.some(function (c) { return c.level === 'error' || c.level === 'warn'; })) out.unshift({ level: 'ok', msg: 'Đã nhập đủ thông tin bắt buộc.' });
+    return out;
+  }
+
+  function renderChecks() {
+    const box = $('#checks');
+    const list = computeChecks();
+    box.innerHTML = '';
+    list.forEach(function (c) {
+      const el = document.createElement('div');
+      el.className = 'chk ' + c.level;
+      el.innerHTML = '<span class="ico" aria-hidden="true">' + ({ error: '!', warn: '!', info: 'i', ok: '✓' }[c.level]) + '</span><span>' + U.esc(c.msg) + '</span>';
+      if (c.action) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = c.action.label;
+        b.addEventListener('click', function () {
+          if (c.action.switchTo) switchTemplate(c.action.switchTo, true);
+          if (c.action.set) { Object.assign(data(), c.action.set); persistWork(); renderForm(); schedulePreview(); }
+        });
+        el.appendChild(b);
+      }
+      if (c.missing) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = 'Đến mục thiếu';
+        b.addEventListener('click', function () { focusMissing(c.missing); });
+        el.appendChild(b);
+      }
+      box.appendChild(el);
+    });
+    markInvalid();
+  }
+
+  function markInvalid() {
+    const t = tpl(), d = data();
+    const miss = missingFields(t, d).map(function (f) { return f.key; });
+    $$('#form [data-key]').forEach(function (el) {
+      el.classList.toggle('invalid', st.showInvalid === true && miss.indexOf(el.getAttribute('data-key')) >= 0);
+    });
+  }
+
+  function focusMissing(miss) {
+    st.showInvalid = true; markInvalid();
+    showPane('form');
+    const el = $('#form [data-key="' + miss[0].key + '"]');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const inp = el.matches('input,textarea,select') ? el : el.querySelector('input,textarea,select');
+      if (inp) setTimeout(function () { inp.focus(); }, 300);
+    }
+  }
+
+  /* ================= XEM TRƯỚC ================= */
+  let pvTimer = null;
+  function schedulePreview() { clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 120); }
+
+  function buildDoc() {
+    const t = tpl();
+    return t.build(filled(t, data()), st.settings);
+  }
+
+  function renderPreview() {
+    const t = tpl();
+    const pages = $('#pages');
+    try {
+      if (t.custom) pages.innerHTML = customPreviewHTML(t);
+      else pages.innerHTML = M.toHTML(buildDoc(), { clean: st.clean });
+    } catch (e) {
+      console.error(e);
+      pages.innerHTML = '<div class="page"><p style="color:#b00020">Lỗi dựng văn bản: ' + U.esc(e.message) + '</p></div>';
+    }
+    renderChecks();
+    fitZoom();
+  }
+
+  const PAGE_PX = 210 / 25.4 * 96;
+  function fitZoom() {
+    const scroll = $('#preview-scroll'), wrap = $('#pages-wrap'), pages = $('#pages');
+    if (!scroll.offsetParent && !scroll.clientWidth) return;
+    let s;
+    if (st.zoom === 'fit') s = Math.min(1.1, Math.max(0.3, (scroll.clientWidth - 24) / PAGE_PX));
+    else s = st.zoom;
+    wrap.style.transform = 'scale(' + s + ')';
+    wrap.style.width = PAGE_PX + 'px';
+    wrap.style.height = (pages.offsetHeight * s) + 'px';
+    wrap.style.marginLeft = Math.max(0, (scroll.clientWidth - PAGE_PX * s) / 2) + 'px';
+    wrap.style.marginRight = '0';
+    $('#zoom-val').textContent = st.zoom === 'fit' ? 'Vừa khung' : Math.round(s * 100) + '%';
+    st.lastScale = s;
+  }
+
+  /* ================= XUẤT WORD / IN ================= */
+  function safeName(s) {
+    return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').replace(/( - )+(\s*-\s*)+/g, ' - ').replace(/\s*-\s*$/, '').trim().slice(0, 90);
+  }
+
+  async function preflight(actionLabel) {
+    const checks = computeChecks();
+    const errs = checks.filter(function (c) { return c.level === 'error'; });
+    if (errs.length) {
+      await dialog('<h3>Cần sửa trước khi ' + U.esc(actionLabel) + '</h3><ul>' + errs.map(function (e) { return '<li>' + U.esc(e.msg) + '</li>'; }).join('') + '</ul>', [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
+      return false;
+    }
+    const miss = missingFields(tpl(), data());
+    if (miss.length) {
+      const r = await dialog('<h3>Còn ' + miss.length + ' mục chưa nhập</h3><ul>' + miss.map(function (f) { return '<li>' + U.esc(f.label) + '</li>'; }).join('') + '</ul><p class="muted">Nếu vẫn ' + U.esc(actionLabel) + ', các chỗ thiếu sẽ để dấu “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung sau.</p>',
+        [{ label: 'Quay lại nhập', value: 'back' }, { label: 'Vẫn ' + actionLabel, value: 'go', primary: true }]);
+      if (r !== 'go') { if (r === 'back') focusMissing(miss); return false; }
+    }
+    return true;
+  }
+
+  async function exportDocx() {
+    const t = tpl();
+    if (!(await preflight('xuất file'))) return;
+    const btn = $('#btn-docx');
+    btn.disabled = true;
+    const old = btn.innerHTML;
+    btn.textContent = 'Đang tạo file…';
+    try {
+      const d = filled(t, data());
+      let blob;
+      if (t.custom) blob = await customExport(t, d);
+      else blob = await M.toDocx(Object.assign(buildDoc(), { fileTitle: t.title }), { clean: st.clean });
+      const day = U.parseISO(d.ngay_vb) ? U.fmtShort(d.ngay_vb).replace(/\//g, '-') : U.fmtShort(U.todayISO()).replace(/\//g, '-');
+      const base = t.fileName ? t.fileName(d) : t.title;
+      const name = safeName(t.code + ' - ' + base + ' - ' + day) + (st.clean ? '' : ' (ban huong dan)') + '.docx';
+      U.download(blob, name);
+      st.history.unshift({ id: U.uid('h'), at: U.nowStamp(), tplId: t.id, code: t.code, title: t.title, file: name, data: U.clone(data()) });
+      st.history = st.history.slice(0, 60);
+      U.store.set('history', st.history);
+      renderDraftsView();
+      toast('Đã tạo file: ' + name);
+    } catch (e) {
+      console.error(e);
+      toast('Không tạo được file Word: ' + e.message, true);
+    } finally {
+      btn.disabled = false; btn.innerHTML = old;
+    }
+  }
+
+  async function printDoc() {
+    const t = tpl();
+    if (!(await preflight('in'))) return;
+    const root = $('#print-root');
+    root.innerHTML = t.custom ? customPreviewHTML(t) : M.toHTML(buildDoc(), { clean: st.clean });
+    setTimeout(function () { window.print(); }, 50);
+  }
+
+  /* ================= BẢN NHÁP ================= */
+  async function saveDraft() {
+    const t = tpl(), d = data();
+    const suggested = (t.fileName ? t.fileName(filled(t, d)) : t.title).trim();
+    const existing = st.drafts.find(function (x) { return x.id === st.currentDraftId; });
+    const r = await dialog('<h3>Lưu bản nháp</h3><label class="lbl" for="draft-name">Tên bản nháp</label><input type="text" id="draft-name" value="' + U.esc(existing ? existing.name : suggested) + '">' +
+      (existing ? '<p class="muted">Đang mở từ bản nháp “' + U.esc(existing.name) + '”.</p>' : ''),
+      existing ? [{ label: 'Huỷ', value: 'cancel' }, { label: 'Lưu thành bản mới', value: 'new' }, { label: 'Cập nhật bản nháp', value: 'update', primary: true }]
+        : [{ label: 'Huỷ', value: 'cancel' }, { label: 'Lưu', value: 'new', primary: true }]);
+    if (r === 'cancel') return;
+    const name = (($('#draft-name') || {}).value || suggested || t.title).trim();
+    if (r === 'update' && existing) {
+      Object.assign(existing, { name: name, data: U.clone(d), updatedAt: U.nowStamp(), tplId: t.id, code: t.code, title: t.title });
+    } else {
+      const dr = { id: U.uid('d'), name: name, tplId: t.id, code: t.code, title: t.title, data: U.clone(d), updatedAt: U.nowStamp() };
+      st.drafts.unshift(dr);
+      st.currentDraftId = dr.id;
+    }
+    if (!U.store.set('drafts', st.drafts)) { toast('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn.', true); return; }
+    renderDraftsView();
+    toast('Đã lưu bản nháp.');
+  }
+
+  function openData(tplId, d, draftId) {
+    if (!getTpl(tplId)) { toast('Biểu mẫu của bản nháp không còn tồn tại.', true); return; }
+    st.tplId = tplId;
+    st.work[tplId] = U.clone(d);
+    st.currentDraftId = draftId || null;
+    U.store.set('lastTpl', tplId);
+    persistWork();
+    selectTab('draft');
+    renderAll();
+  }
+
+  function renderDraftsView() {
+    $('#cnt-drafts').textContent = st.drafts.length;
+    const dl = $('#drafts-list');
+    if (!st.drafts.length) dl.innerHTML = '<div class="empty">Chưa có bản nháp. Bấm “Lưu nháp” khi đang soạn để lưu lại.</div>';
+    else {
+      dl.innerHTML = '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Tên bản nháp</th><th>Biểu mẫu</th><th>Cập nhật</th><th></th></tr></thead><tbody>' +
+        st.drafts.map(function (x, i) {
+          return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + U.esc(x.name) + '</b></td><td><span class="badge">' + U.esc(x.code) + '</span> ' + U.esc(x.title) + '</td><td>' + U.esc(x.updatedAt) + '</td>' +
+            '<td class="acts"><button class="btn sm" data-open="' + x.id + '">Mở</button> <button class="btn sm" data-dup="' + x.id + '">Nhân bản</button> <button class="btn sm danger" data-del="' + x.id + '">Xoá</button></td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    const hl = $('#history-list');
+    if (!st.history.length) hl.innerHTML = '<div class="empty">Chưa xuất văn bản nào.</div>';
+    else {
+      hl.innerHTML = '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Tên file</th><th></th></tr></thead><tbody>' +
+        st.history.map(function (x, i) {
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(x.at) + '</td><td>' + U.esc(x.file) + '</td><td class="acts"><button class="btn sm" data-hopen="' + x.id + '">Soạn lại</button></td></tr>';
+        }).join('') + '</tbody></table></div><div style="margin-top:8px"><button class="btn sm danger" id="btn-clear-history">Xoá lịch sử</button></div>';
+    }
+  }
+
+  /* ================= BIỂU MẪU WORD TỰ THÊM ================= */
+  function humanize(k) { const s = String(k).replace(/_/g, ' ').trim(); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function customToTemplate(c) {
+    return {
+      id: c.id, code: c.code, title: c.title, category: c.category || 'Khác', target: c.target || '', description: c.desc || 'Biểu mẫu Word tự thêm.',
+      custom: true, fileKey: c.fileKey, placeholders: c.placeholders || [],
+      fields: (c.placeholders || []).map(function (p) { return { key: p, label: humanize(p), type: /^(ghi_chu|noi_dung|mo_ta)/.test(p) ? 'textarea' : 'text' }; }),
+      fileName: function (d) { return c.title; }
+    };
+  }
+  function renderCustomForm(t, d, form) {
+    const info = document.createElement('div');
+    info.className = 'fgroup';
+    info.textContent = 'Các trường trong file Word';
+    form.appendChild(info);
+    if (!t.fields.length) {
+      const p = document.createElement('p'); p.className = 'full muted';
+      p.textContent = 'File này chưa có trường {ten_truong} nào. Mở file Word, gõ các trường dạng {ho_ten}, {doi_tuyen}… rồi “Thay file” trong tab Biểu mẫu.';
+      form.appendChild(p);
+      return;
+    }
+    t.fields.forEach(function (f) { form.appendChild(fieldEl(f, d, d)); });
+  }
+  async function loadCustomParas(t) {
+    if (st.customCache[t.id]) return st.customCache[t.id];
+    const blob = await U.files.get(t.fileKey);
+    if (!blob) throw new Error('Không tìm thấy file gốc của biểu mẫu (có thể đã bị xoá khỏi trình duyệt).');
+    const buf = await blob.arrayBuffer();
+    const zip = new window.PizZip(buf);
+    const xml = zip.file('word/document.xml').asText();
+    const paras = xml.split(/<\/w:p>/).map(function (p) {
+      return p.replace(/<w:tab\/>/g, '\t').replace(/<w:br\/>/g, '\n').replace(/<[^>]+>/g, '')
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+    }).filter(function (s) { return s.trim(); });
+    st.customCache[t.id] = { paras: paras, buf: buf };
+    return st.customCache[t.id];
+  }
+  function customPreviewHTML(t) {
+    const c = st.customCache[t.id];
+    if (!c) {
+      loadCustomParas(t).then(function () { schedulePreview(); }).catch(function (e) { $('#pages').innerHTML = '<div class="page"><p style="color:#b00020">' + U.esc(e.message) + '</p></div>'; });
+      return '<div class="page"><p>Đang đọc file…</p></div>';
+    }
+    const d = data();
+    return '<div class="page"><p class="muted" style="font-family:var(--font);font-size:10pt;color:#5b6678;border-bottom:1px dashed #ccc;padding-bottom:6pt">Xem trước dạng văn bản thuần (bố cục, phông chữ giữ nguyên như file Word gốc khi xuất).</p>' +
+      c.paras.map(function (p) {
+        const h = U.esc(p).replace(/\{([^{}\s]+)\}/g, function (m, k) {
+          const v = d[k];
+          return v && String(v).trim() ? '<b>' + U.esc(v) + '</b>' : '<mark class="d-miss">……</mark>';
+        });
+        return '<p class="d-p" style="text-align:left;font-size:13pt">' + h.replace(/\n/g, '<br>') + '</p>';
+      }).join('') + '</div>';
+  }
+  async function customExport(t, d) {
+    const c = await loadCustomParas(t);
+    const zip = new window.PizZip(c.buf);
+    const doc = new window.docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: function () { return '……'; } });
+    const vals = {};
+    t.placeholders.forEach(function (p) { vals[p] = d[p] && String(d[p]).trim() ? d[p] : '……'; });
+    doc.render(vals);
+    return doc.getZip().generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+  async function detectPlaceholders(buf) {
+    const zip = new window.PizZip(buf);
+    const names = Object.keys(zip.files).filter(function (n) { return /^word\/(document|header\d*|footer\d*)\.xml$/.test(n); });
+    if (!names.length) throw new Error('File không đúng định dạng Word (.docx).');
+    const set = [];
+    names.forEach(function (n) {
+      const text = zip.file(n).asText().replace(/<[^>]+>/g, '');
+      const re = /\{([A-Za-z0-9_À-ỹ]+)\}/g;
+      let m;
+      while ((m = re.exec(text))) { if (set.indexOf(m[1]) < 0) set.push(m[1]); }
+    });
+    // Kiểm tra file có hợp lệ với bộ thay thế không
+    try { new window.docxtemplater(new window.PizZip(buf), { paragraphLoop: true, linebreaks: true }); }
+    catch (e) {
+      const errs = (e.properties && e.properties.errors || []).map(function (x) { return x.properties && x.properties.explanation; }).filter(Boolean);
+      throw new Error('Trường trong file chưa hợp lệ' + (errs.length ? ': ' + errs.slice(0, 3).join('; ') : '') + '. Kiểm tra dấu { } có đóng mở đủ cặp.');
+    }
+    return set;
+  }
+
+  async function customDialog(existing) {
+    const cats = ['Nghỉ phép', 'Tờ trình', 'Công văn', 'Báo cáo', 'Biên bản', 'Khác'];
+    const e = existing || {};
+    const r = await dialog('<h3>' + (existing ? 'Sửa thông tin biểu mẫu' : 'Thêm biểu mẫu Word (.docx)') + '</h3>' +
+      (existing ? '' : '<div><label class="lbl" for="c-file">File Word (.docx) <span class="req">*</span></label><input type="file" id="c-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"><div class="help">Trong file, gõ trường cần điền dạng <b>{ho_ten}</b>, <b>{doi_tuyen}</b>, <b>{ngay}</b>… (không dấu, không khoảng trắng). Phần mềm tự tạo ô nhập tương ứng.</div></div>') +
+      '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div><label class="lbl" for="c-code">Mã biểu mẫu <span class="req">*</span></label><input type="text" id="c-code" value="' + U.esc(e.code || '') + '" placeholder="VD: BM.QLHL.18"></div>' +
+      '<div><label class="lbl" for="c-cat">Nhóm</label><select id="c-cat">' + cats.map(function (c) { return '<option' + (e.category === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></div></div>' +
+      '<div><label class="lbl" for="c-title">Tên biểu mẫu <span class="req">*</span></label><input type="text" id="c-title" value="' + U.esc(e.title || '') + '"></div>' +
+      '<div><label class="lbl" for="c-target">Đơn vị lập</label><input type="text" id="c-target" value="' + U.esc(e.target || '') + '"></div>' +
+      '<div><label class="lbl" for="c-desc">Mô tả / hướng dẫn</label><textarea id="c-desc" rows="2">' + U.esc(e.desc || '') + '</textarea></div>',
+      [{ label: 'Huỷ', value: 'cancel' }, { label: 'Lưu biểu mẫu', value: 'ok', primary: true }]);
+    if (r !== 'ok') return;
+    const code = $('#c-code').value.trim(), title = $('#c-title').value.trim();
+    if (!code || !title) { toast('Cần nhập Mã và Tên biểu mẫu.', true); return; }
+    const meta = { code: code, title: title, category: $('#c-cat').value, target: $('#c-target').value.trim(), desc: $('#c-desc').value.trim() };
+    if (existing) {
+      Object.assign(existing, meta);
+    } else {
+      const file = $('#c-file').files[0];
+      if (!file) { toast('Chưa chọn file Word.', true); return; }
+      if (!/\.docx$/i.test(file.name)) { toast('Chỉ hỗ trợ file .docx (Word 2007 trở lên). File .doc cần mở bằng Word rồi “Lưu thành” .docx.', true); return; }
+      try {
+        const buf = await U.readFileAsArrayBuffer(file);
+        const ph = await detectPlaceholders(buf);
+        const id = U.uid('C');
+        await U.files.put(id, new Blob([buf]));
+        st.customs.push(Object.assign(meta, { id: id, fileKey: id, placeholders: ph, fileName: file.name, addedAt: U.nowStamp() }));
+        toast('Đã thêm biểu mẫu, nhận diện ' + ph.length + ' trường.');
+      } catch (err) { toast(err.message, true); return; }
+    }
+    U.store.set('customs', st.customs);
+    renderFormsView();
+  }
+
+  async function replaceCustomFile(c) {
+    const r = await dialog('<h3>Thay file cho “' + U.esc(c.title) + '”</h3><p class="muted">File cũ được giữ lại 01 bản để khôi phục nếu cần.</p><input type="file" id="c-file2" accept=".docx">',
+      [{ label: 'Huỷ', value: 'cancel' }, { label: 'Thay file', value: 'ok', primary: true }]);
+    if (r !== 'ok') return;
+    const file = $('#c-file2').files[0];
+    if (!file) return;
+    try {
+      const buf = await U.readFileAsArrayBuffer(file);
+      const ph = await detectPlaceholders(buf);
+      const old = await U.files.get(c.fileKey);
+      if (old) await U.files.put(c.fileKey + '_prev', old);
+      await U.files.put(c.fileKey, new Blob([buf]));
+      c.placeholders = ph; c.fileName = file.name; c.prevAt = U.nowStamp();
+      delete st.customCache[c.id];
+      U.store.set('customs', st.customs);
+      renderFormsView(); if (st.tplId === c.id) renderAll();
+      toast('Đã thay file, nhận diện ' + ph.length + ' trường.');
+    } catch (e) { toast(e.message, true); }
+  }
+
+  /* ================= TAB BIỂU MẪU ================= */
+  function renderFormsView() {
+    const cats = ['Tất cả nhóm'].concat(Array.from(new Set(allTemplates().map(function (t) { return t.category; }))));
+    const sel = $('#forms-cat');
+    const cur = sel.value || 'Tất cả nhóm';
+    sel.innerHTML = cats.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + U.esc(c) + '</option>'; }).join('');
+    const q = U.fold($('#forms-search').value);
+    const list = allTemplates().filter(function (t) {
+      return (cur === 'Tất cả nhóm' || t.category === cur) && (!q || U.fold(t.code + ' ' + t.title + ' ' + t.description).indexOf(q) >= 0);
+    });
+    $('#cnt-forms').textContent = allTemplates().length;
+    $('#forms-grid').innerHTML = list.length ? list.map(function (t) {
+      return '<article class="card"><div class="top"><span class="code">' + U.esc(t.code) + '</span><span class="badge' + (t.custom ? ' custom' : '') + '">' + U.esc(t.custom ? 'Tự thêm' : t.category) + '</span></div>' +
+        '<h3>' + U.esc(t.title) + '</h3><p>' + U.esc(t.description || '') + '</p>' +
+        (t.approver ? '<p><b>Duyệt/ký:</b> ' + U.esc(t.approver) + '</p>' : '') +
+        (t.custom ? '<p><b>Trường:</b> ' + (t.placeholders.length ? U.esc(t.placeholders.join(', ')) : 'chưa có') + '</p>' : '') +
+        '<div class="row"><button class="btn sm primary" data-use="' + U.esc(t.id) + '">Soạn ngay</button>' +
+        (t.custom
+          ? '<button class="btn sm" data-cdl="' + U.esc(t.id) + '">Tải file gốc</button><button class="btn sm" data-crep="' + U.esc(t.id) + '">Thay file</button><button class="btn sm" data-cedit="' + U.esc(t.id) + '">Sửa</button><button class="btn sm danger" data-cdel="' + U.esc(t.id) + '">Xoá</button>'
+          : '<button class="btn sm" data-guide="' + U.esc(t.id) + '" title="File Word trắng kèm mã BM, số chỉ dẫn và trang Lưu ý">Tải mẫu trắng</button>') +
+        '</div></article>';
+    }).join('') : '<div class="empty">Không có biểu mẫu phù hợp.</div>';
+  }
+
+  async function downloadBlank(id) {
+    const t = getTpl(id);
+    const d = ensureDefaults(t, {});
+    Object.keys(d).forEach(function (k) { if (typeof d[k] === 'string' && !/^(loai|nguon|co_so|loai_ngay)$/.test(k)) d[k] = ''; });
+    try {
+      const blob = await M.toDocx(Object.assign(t.build(d, st.settings), { fileTitle: t.title }), { clean: false });
+      U.download(blob, safeName(t.code + ' - ' + t.title + ' (mau trang)') + '.docx');
+    } catch (e) { toast('Không tạo được file: ' + e.message, true); }
+  }
+
+  /* ================= TAB DANH BẠ ================= */
+  const CT_CATS = [
+    { id: 'tinh', label: '34 tỉnh, thành phố' },
+    { id: 'trungtam', label: 'Trung tâm TDTT' },
+    { id: 'doituyen', label: 'Đội tuyển QG' },
+    { id: 'liendoan', label: 'Liên đoàn, hiệp hội' },
+    { id: 'nganh', label: 'Thể thao ngành' },
+    { id: 'khac', label: 'Bổ sung' }
+  ];
+  st.ctCat = 'tinh';
+  function ctItems(cat) {
+    const base = { trungtam: DATA.trungTamTDTT, doituyen: DATA.doiTuyen, liendoan: DATA.lienDoan, nganh: DATA.theThaoNganh, khac: [] }[cat] || [];
+    return base.map(function (x) { return { text: x, builtin: true }; }).concat(st.extras.filter(function (e) { return e.cat === cat; }).map(function (e) { return { text: e.text, id: e.id }; }));
+  }
+  function hi(text, q) {
+    const s = U.esc(text);
+    if (!q) return s;
+    const f = U.fold(text), i = f.indexOf(q);
+    if (i < 0) return s;
+    // Độ dài sau khi bỏ dấu giữ nguyên với NFC tiếng Việt thông dụng
+    return U.esc(text.slice(0, i)) + '<mark class="hit">' + U.esc(text.slice(i, i + q.length)) + '</mark>' + U.esc(text.slice(i + q.length));
+  }
+  function renderContacts() {
+    const q = U.fold($('#ct-search').value);
+    $('#ct-cats').innerHTML = CT_CATS.map(function (c) {
+      const n = c.id === 'tinh' ? DATA.tinhThanh.length : ctItems(c.id).length;
+      return '<button class="chip' + (st.ctCat === c.id ? ' on' : '') + '" data-cat="' + c.id + '">' + U.esc(c.label) + ' (' + n + ')</button>';
+    }).join('');
+    const out = $('#ct-list');
+    if (st.ctCat === 'tinh') {
+      const rows = DATA.tinhThanh.filter(function (t) {
+        return !q || U.fold([t.ten, t.so, t.sapNhap, t.vung, t.loai].concat(t.diaBanCu).join(' ')).indexOf(q) >= 0;
+      });
+      out.innerHTML = rows.length ? '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Tỉnh, thành phố</th><th>Hợp nhất từ</th><th>Sở phụ trách thể thao</th><th></th></tr></thead><tbody>' +
+        rows.map(function (t, i) {
+          return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + hi(t.ten, q) + '</b><div class="muted" style="font-size:12px">' + U.esc(t.loai) + ' · ' + U.esc(t.vung) + '</div></td><td>' + hi(t.diaBanCu.join(', '), q) + '<div class="muted" style="font-size:12px">' + U.esc(t.sapNhap) + '</div></td><td>' + hi(t.so, q) + '</td>' +
+            '<td class="acts"><button class="btn sm" data-copy="' + U.esc(t.so) + '">Sao chép</button></td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty">Không tìm thấy kết quả.</div>';
+    } else {
+      const rows = ctItems(st.ctCat).filter(function (x) { return !q || U.fold(x.text).indexOf(q) >= 0; });
+      out.innerHTML = rows.length ? '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Tên</th><th></th></tr></thead><tbody>' +
+        rows.map(function (x, i) {
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + hi(x.text, q) + (x.builtin ? '' : ' <span class="badge custom">Bổ sung</span>') + '</td><td class="acts"><button class="btn sm" data-copy="' + U.esc(x.text) + '">Sao chép</button>' +
+            (x.id ? ' <button class="btn sm danger" data-ctdel="' + x.id + '">Xoá</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : '<div class="empty">' + (st.ctCat === 'khac' && !q ? 'Chưa có mục bổ sung. Bấm “+ Thêm mục”.' : 'Không tìm thấy kết quả.') + '</div>';
+    }
+  }
+  async function addContact() {
+    const r = await dialog('<h3>Thêm mục danh bạ</h3><div><label class="lbl" for="ct-cat">Nhóm</label><select id="ct-cat">' +
+      [['so', 'Sở / cơ quan nhận văn bản'], ['trungtam', 'Trung tâm TDTT'], ['doituyen', 'Đội tuyển'], ['liendoan', 'Liên đoàn, hiệp hội'], ['nganh', 'Thể thao ngành'], ['khac', 'Khác']].map(function (o) { return '<option value="' + o[0] + '">' + o[1] + '</option>'; }).join('') +
+      '</select></div><div><label class="lbl" for="ct-text">Tên đầy đủ</label><input type="text" id="ct-text"></div>',
+      [{ label: 'Huỷ', value: 'cancel' }, { label: 'Thêm', value: 'ok', primary: true }]);
+    if (r !== 'ok') return;
+    const text = $('#ct-text').value.trim();
+    if (!text) return;
+    let cat = $('#ct-cat').value;
+    if (cat === 'so') cat = 'khac'; // cơ quan nhận văn bản khác: lưu ở nhóm "Bổ sung"
+    st.extras.push({ id: U.uid('c'), cat: cat, text: text });
+    U.store.set('contacts', st.extras);
+    renderDatalists();
+    st.ctCat = cat;
+    renderContacts();
+    toast('Đã thêm vào danh bạ.');
+  }
+
+  /* ================= TAB CÀI ĐẶT ================= */
+  const SETTINGS_UI = [
+    { legend: 'Cơ quan ban hành', items: [['capTren', 'Cơ quan chủ quản (in hoa)'], ['donVi', 'Tên đơn vị (in hoa, xuống dòng bằng Enter)', 'textarea'], ['tenTrungTam', 'Tên đơn vị trong nội dung'], ['diaDanh', 'Địa danh ghi ngày tháng']] },
+    { legend: 'Người ký công văn, tờ trình của Trung tâm', items: [['signer.quyenHan', 'Quyền hạn ký (VD: KT. GIÁM ĐỐC)'], ['signer.chucVu', 'Chức vụ'], ['signer.hoTen', 'Họ và tên']] },
+    { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng Nhà nghỉ (đầy đủ)'], ['phongNNNgan', 'Phòng Nhà nghỉ (rút gọn)'], ['phongNNTat', 'Phòng Nhà nghỉ (khối ký)'], ['phongNNNoiNhan', 'Phòng Nhà nghỉ (nơi nhận)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
+    { legend: 'Ký hiệu văn bản', items: [['khCV', 'Công văn của Trung tâm'], ['khTTrTT', 'Tờ trình của Trung tâm'], ['khTTrBHL', 'Tờ trình của Ban huấn luyện'], ['khBC', 'Báo cáo của Ban huấn luyện'], ['khBB', 'Biên bản của Phòng']] },
+    { legend: 'Nơi nhận — dòng Lưu', items: [['luu', 'Lưu (VD: VT, QLHL)'], ['nguoiSoan', 'Viết tắt tên người soạn (VD: NVA)'], ['soBanLuu', 'Số bản lưu (VD: 02)']] },
+    { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (BM.QLHL.12)', 'textarea']] },
+    { legend: 'Các Ban quản lý cơ sở (gợi ý khi nhập)', items: [['bans', 'Mỗi dòng một Ban', 'textarea']] },
+    { legend: 'Giao diện', items: [['theme', 'Chế độ màu', 'select', [['auto', 'Theo thiết bị'], ['light', 'Sáng'], ['dark', 'Tối']]]] }
+  ];
+  function sGet(path) { return path.split('.').reduce(function (o, k) { return o ? o[k] : undefined; }, st.settings); }
+  function sSet(path, v) { const ks = path.split('.'); let o = st.settings; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; }
+  function renderSettings() {
+    const f = $('#settings-form');
+    f.innerHTML = SETTINGS_UI.map(function (g) {
+      return '<fieldset><legend>' + U.esc(g.legend) + '</legend>' + g.items.map(function (it) {
+        const id = 's-' + it[0].replace('.', '-'), v = sGet(it[0]) || '';
+        let input;
+        if (it[2] === 'textarea') input = '<textarea id="' + id + '" data-s="' + it[0] + '" rows="3">' + U.esc(v) + '</textarea>';
+        else if (it[2] === 'select') input = '<select id="' + id + '" data-s="' + it[0] + '">' + it[3].map(function (o) { return '<option value="' + o[0] + '"' + (v === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>';
+        else input = '<input type="text" id="' + id + '" data-s="' + it[0] + '" value="' + U.esc(v) + '">';
+        return '<div><label class="lbl" for="' + id + '">' + U.esc(it[1]) + '</label>' + input + '</div>';
+      }).join('') + '</fieldset>';
+    }).join('');
+  }
+
+  /* ================= SAO LƯU / KHÔI PHỤC ================= */
+  function blobToB64(blob) {
+    return new Promise(function (res) { const r = new FileReader(); r.onload = function () { res(String(r.result).split(',')[1]); }; r.readAsDataURL(blob); });
+  }
+  async function backup() {
+    const files = {};
+    for (const c of st.customs) {
+      const b = await U.files.get(c.fileKey);
+      if (b) files[c.fileKey] = await blobToB64(b);
+    }
+    const payload = { app: 'qlhl-soan-thao', version: 2, at: new Date().toISOString(), settings: st.settings, work: st.work, drafts: st.drafts, history: st.history, customs: st.customs, contacts: st.extras, files: files };
+    U.download(new Blob([JSON.stringify(payload)], { type: 'application/json' }), 'Sao luu soan thao QLHL ' + U.fmtShort(U.todayISO()).replace(/\//g, '-') + '.json');
+    toast('Đã tạo file sao lưu.');
+  }
+  async function restore(file) {
+    try {
+      const p = JSON.parse(await U.readFileAsText(file));
+      if (p.app !== 'qlhl-soan-thao') throw new Error('File không phải bản sao lưu của phần mềm này.');
+      const r = await dialog('<h3>Khôi phục dữ liệu</h3><p>Bản sao lưu lúc <b>' + U.esc(new Date(p.at).toLocaleString('vi-VN')) + '</b>: ' + (p.drafts || []).length + ' bản nháp, ' + (p.customs || []).length + ' biểu mẫu tự thêm.</p><p class="muted">Dữ liệu hiện tại trên máy này sẽ được thay thế.</p>',
+        [{ label: 'Huỷ', value: 'cancel' }, { label: 'Khôi phục', value: 'ok', primary: true }]);
+      if (r !== 'ok') return;
+      for (const k of Object.keys(p.files || {})) {
+        const bin = atob(p.files[k]); const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        await U.files.put(k, new Blob([arr]));
+      }
+      st.settings = mergeSettings(p.settings); st.work = p.work || {}; st.drafts = p.drafts || []; st.history = p.history || []; st.customs = p.customs || []; st.extras = p.contacts || [];
+      U.store.set('settings', st.settings); U.store.set('work', st.work); U.store.set('drafts', st.drafts); U.store.set('history', st.history); U.store.set('customs', st.customs); U.store.set('contacts', st.extras);
+      st.customCache = {};
+      applyTheme(); renderDatalists(); renderAll(); renderFormsView(); renderDraftsView(); renderSettings(); renderContacts();
+      toast('Đã khôi phục dữ liệu.');
+    } catch (e) { toast('Không khôi phục được: ' + e.message, true); }
+  }
+
+  /* ================= ĐIỀU HƯỚNG ================= */
+  function selectTab(name) {
+    $$('.tabs [role=tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'); });
+    $$('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + name; });
+    if (name === 'forms') renderFormsView();
+    if (name === 'contacts') renderContacts();
+    if (name === 'drafts') renderDraftsView();
+    if (name === 'settings') renderSettings();
+    if (name === 'draft') setTimeout(fitZoom, 0);
+    try { history.replaceState(null, '', '#' + name); } catch (e) { /* bỏ qua */ }
+    window.scrollTo(0, 0);
+  }
+  function showPane(which) {
+    $('.workspace').classList.toggle('show-preview', which === 'preview');
+    $$('.mobile-switch button').forEach(function (b) { b.classList.toggle('on', b.dataset.pane === which); });
+    if (which === 'preview') setTimeout(fitZoom, 0);
+  }
+
+  function renderAll() {
+    st.showInvalid = false;
+    renderPicker();
+    renderForm();
+    renderPreview();
+    $('#clean').checked = st.clean;
+  }
+
+  /* ================= GẮN SỰ KIỆN ================= */
+  function bind() {
+    $$('.tabs [role=tab]').forEach(function (b) { b.addEventListener('click', function () { selectTab(b.dataset.tab); }); });
+    $$('.mobile-switch button').forEach(function (b) { b.addEventListener('click', function () { showPane(b.dataset.pane); }); });
+
+    $('#tpl-btn').addEventListener('click', function () { openPicker($('#tpl-pop').hidden); });
+    $('#tpl-search').addEventListener('input', function (e) { renderTplList(e.target.value); });
+    $('#tpl-search').addEventListener('keydown', function (e) {
+      const items = $$('#tpl-list .combo-item');
+      if (e.key === 'Escape') { openPicker(false); $('#tpl-btn').focus(); }
+      if (e.key === 'Enter' && items.length) { e.preventDefault(); switchTemplate(items[0].dataset.id); }
+      if (e.key === 'ArrowDown' && items.length) { e.preventDefault(); items[0].focus(); }
+    });
+    $('#tpl-list').addEventListener('click', function (e) { const b = e.target.closest('.combo-item'); if (b) switchTemplate(b.dataset.id); });
+    $('#tpl-list').addEventListener('keydown', function (e) {
+      const items = $$('#tpl-list .combo-item'), i = items.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' && i < items.length - 1) { e.preventDefault(); items[i + 1].focus(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); (i > 0 ? items[i - 1] : $('#tpl-search')).focus(); }
+      if (e.key === 'Escape') { openPicker(false); $('#tpl-btn').focus(); }
+    });
+    document.addEventListener('click', function (e) { if (!e.target.closest('.combo')) openPicker(false); });
+
+    $('#form').addEventListener('submit', function (e) { e.preventDefault(); });
+    $('#btn-sample').addEventListener('click', async function () {
+      const t = tpl();
+      if (!t.sample) { toast('Biểu mẫu này chưa có dữ liệu mẫu.'); return; }
+      const d = data();
+      const hasData = Object.keys(d).some(function (k) { return !isEmpty(d[k]) && t.fields.some(function (f) { return f.key === k && f.default === undefined && !f.defaultToday; }); });
+      if (hasData) {
+        const r = await dialog('<h3>Điền dữ liệu mẫu?</h3><p>Dữ liệu ví dụ sẽ ghi đè các ô đang nhập của biểu mẫu này.</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Điền', value: 'ok', primary: true }]);
+        if (r !== 'ok') return;
+      }
+      const s = U.clone(t.sample);
+      ['ngay_qd', 'tu_ngay', 'ngay_cv_den', 'ngay_qd_thoi', 'ttr_ngay'].forEach(function (k) { if (t.fields.some(function (f) { return f.key === k; }) && !s[k]) s[k] = U.todayISO(); });
+      if (t.fields.some(function (f) { return f.key === 'den_ngay'; }) && !s.den_ngay) { const x = new Date(); x.setDate(x.getDate() + 2); s.den_ngay = U.toISO(x); }
+      if (t.fields.some(function (f) { return f.key === 'ngay_tap'; })) { const x = new Date(); x.setDate(x.getDate() + ((7 - x.getDay()) % 7 || 7)); s.ngay_tap = [U.toISO(x)]; }
+      st.work[t.id] = Object.assign(ensureDefaults(t, {}), s);
+      persistWork(); renderAll();
+      toast('Đã điền dữ liệu mẫu — nhớ thay bằng thông tin thật.');
+    });
+    $('#btn-clear').addEventListener('click', async function () {
+      const r = await dialog('<h3>Làm mới biểu mẫu?</h3><p>Xoá toàn bộ thông tin đang nhập của biểu mẫu <b>' + U.esc(tpl().code) + '</b>. Bản nháp đã lưu không bị ảnh hưởng.</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Làm mới', value: 'ok', danger: true }]);
+      if (r !== 'ok') return;
+      st.work[tpl().id] = {}; st.currentDraftId = null; persistWork(); renderAll();
+    });
+
+    $('#clean').addEventListener('change', function (e) { st.clean = e.target.checked; U.store.set('clean', st.clean); schedulePreview(); });
+    $('#btn-docx').addEventListener('click', exportDocx);
+    $('#btn-print').addEventListener('click', printDoc);
+    $('#btn-save').addEventListener('click', saveDraft);
+    $('#zoom-in').addEventListener('click', function () { st.zoom = Math.min(1.6, Math.round(((st.zoom === 'fit' ? st.lastScale : st.zoom) + 0.1) * 10) / 10); fitZoom(); });
+    $('#zoom-out').addEventListener('click', function () { st.zoom = Math.max(0.3, Math.round(((st.zoom === 'fit' ? st.lastScale : st.zoom) - 0.1) * 10) / 10); fitZoom(); });
+    $('#zoom-val').addEventListener('click', function () { st.zoom = 'fit'; fitZoom(); });
+    window.addEventListener('resize', function () { clearTimeout(st.rz); st.rz = setTimeout(fitZoom, 100); });
+
+    // Phím tắt
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); if (!$('#view-draft').hidden) saveDraft(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p' && !$('#view-draft').hidden) { e.preventDefault(); printDoc(); }
+    });
+
+    // Biểu mẫu
+    $('#forms-search').addEventListener('input', renderFormsView);
+    $('#forms-cat').addEventListener('change', renderFormsView);
+    $('#btn-add-custom').addEventListener('click', function () { customDialog(null); });
+    $('#forms-grid').addEventListener('click', async function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.use) { switchTemplate(b.dataset.use); selectTab('draft'); }
+      if (b.dataset.guide) downloadBlank(b.dataset.guide);
+      const c = st.customs.find(function (x) { return x.id === (b.dataset.cdl || b.dataset.crep || b.dataset.cedit || b.dataset.cdel); });
+      if (!c) return;
+      if (b.dataset.cdl) { const blob = await U.files.get(c.fileKey); if (blob) U.download(blob, c.fileName || (safeName(c.title) + '.docx')); else toast('Không tìm thấy file.', true); }
+      if (b.dataset.crep) replaceCustomFile(c);
+      if (b.dataset.cedit) customDialog(c);
+      if (b.dataset.cdel) {
+        const r = await dialog('<h3>Xoá biểu mẫu?</h3><p>Xoá “' + U.esc(c.code + ' ' + c.title) + '” khỏi máy này. Không thể hoàn tác.</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
+        if (r !== 'ok') return;
+        st.customs = st.customs.filter(function (x) { return x !== c; });
+        U.store.set('customs', st.customs);
+        try { await U.files.del(c.fileKey); await U.files.del(c.fileKey + '_prev'); } catch (er) { /* bỏ qua */ }
+        if (st.tplId === c.id) { st.tplId = BUILTIN[0].id; renderAll(); }
+        renderFormsView();
+      }
+    });
+
+    // Danh bạ
+    $('#ct-search').addEventListener('input', function () {
+      const q = U.fold($('#ct-search').value);
+      if (q && st.ctCat !== 'tinh') {
+        // tự chuyển sang nhóm có kết quả nếu nhóm hiện tại không có
+        const has = ctItems(st.ctCat).some(function (x) { return U.fold(x.text).indexOf(q) >= 0; });
+        if (!has) { const alt = CT_CATS.find(function (c) { return c.id === 'tinh' ? DATA.tinhThanh.some(function (t) { return U.fold([t.ten, t.so].concat(t.diaBanCu).join(' ')).indexOf(q) >= 0; }) : ctItems(c.id).some(function (x) { return U.fold(x.text).indexOf(q) >= 0; }); }); if (alt) st.ctCat = alt.id; }
+      }
+      renderContacts();
+    });
+    $('#ct-cats').addEventListener('click', function (e) { const b = e.target.closest('[data-cat]'); if (b) { st.ctCat = b.dataset.cat; renderContacts(); } });
+    $('#ct-list').addEventListener('click', async function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.copy) { const ok = await U.copyText(b.dataset.copy); toast(ok ? 'Đã sao chép: ' + b.dataset.copy : 'Không sao chép được', !ok); }
+      if (b.dataset.ctdel) { st.extras = st.extras.filter(function (x) { return x.id !== b.dataset.ctdel; }); U.store.set('contacts', st.extras); renderDatalists(); renderContacts(); }
+    });
+    $('#btn-add-contact').addEventListener('click', addContact);
+
+    // Bản nháp
+    $('#view-drafts').addEventListener('click', async function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.open) { const x = st.drafts.find(function (y) { return y.id === b.dataset.open; }); if (x) { openData(x.tplId, x.data, x.id); toast('Đã mở bản nháp “' + x.name + '”.'); } }
+      if (b.dataset.dup) { const x = st.drafts.find(function (y) { return y.id === b.dataset.dup; }); if (x) { const c = U.clone(x); c.id = U.uid('d'); c.name = x.name + ' (bản sao)'; c.updatedAt = U.nowStamp(); st.drafts.unshift(c); U.store.set('drafts', st.drafts); renderDraftsView(); } }
+      if (b.dataset.del) {
+        const x = st.drafts.find(function (y) { return y.id === b.dataset.del; });
+        const r = await dialog('<h3>Xoá bản nháp?</h3><p>“' + U.esc(x.name) + '”</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
+        if (r !== 'ok') return;
+        st.drafts = st.drafts.filter(function (y) { return y !== x; }); U.store.set('drafts', st.drafts);
+        if (st.currentDraftId === x.id) st.currentDraftId = null;
+        renderDraftsView();
+      }
+      if (b.dataset.hopen) { const x = st.history.find(function (y) { return y.id === b.dataset.hopen; }); if (x) { openData(x.tplId, x.data, null); toast('Đã mở lại dữ liệu của văn bản đã xuất.'); } }
+      if (b.id === 'btn-clear-history') {
+        const r = await dialog('<h3>Xoá toàn bộ lịch sử xuất văn bản?</h3>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
+        if (r === 'ok') { st.history = []; U.store.set('history', st.history); renderDraftsView(); }
+      }
+    });
+    $('#btn-backup').addEventListener('click', backup);
+    $('#restore-file').addEventListener('change', function (e) { const f = e.target.files[0]; if (f) restore(f); e.target.value = ''; });
+
+    // Cài đặt
+    $('#settings-form').addEventListener('input', function (e) {
+      const k = e.target.dataset.s; if (!k) return;
+      sSet(k, e.target.value);
+      U.store.set('settings', st.settings);
+      if (k === 'theme') applyTheme();
+      if (k === 'bans') renderDatalists();
+      schedulePreview();
+    });
+    $('#btn-reset-settings').addEventListener('click', async function () {
+      const r = await dialog('<h3>Khôi phục cài đặt mặc định?</h3>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Khôi phục', value: 'ok', danger: true }]);
+      if (r !== 'ok') return;
+      st.settings = mergeSettings(null); U.store.set('settings', st.settings); applyTheme(); renderSettings(); renderDatalists(); schedulePreview();
+      toast('Đã khôi phục cài đặt mặc định.');
+    });
+
+    window.addEventListener('afterprint', function () { $('#print-root').innerHTML = ''; });
+  }
+
+  /* ================= KHỞI ĐỘNG ================= */
+  function init() {
+    if (!getTpl(st.tplId)) st.tplId = BUILTIN[0].id;
+    applyTheme();
+    renderDatalists();
+    bind();
+    renderAll();
+    renderFormsView();
+    renderDraftsView();
+    const h = (location.hash || '').slice(1);
+    if (['forms', 'contacts', 'drafts', 'settings'].indexOf(h) >= 0) selectTab(h);
+    if (!window.docx) toast('Không tải được thư viện xuất Word. Kiểm tra thư mục vendor/.', true);
+  }
+  // Cho phép kiểm thử tự động
+  window.QLHL_APP = { st: st, getTpl: getTpl, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
+  void H;
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
