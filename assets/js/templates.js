@@ -1,5 +1,5 @@
 /* Định nghĩa biểu mẫu SOP của Phòng QLHL&CTCT — bộ biểu mẫu cập nhật 01/12/2026
-   (M01–M15 và Hợp đồng lao động M1–M8; giữ lại 2 mẫu cũ: Tờ trình thôi tập huấn gửi Cục, Biên bản nhắc nhở).
+   (M01–M14 và Hợp đồng lao động M1–M8; giữ lại 2 mẫu cũ: Tờ trình thôi tập huấn gửi Cục, Biên bản nhắc nhở).
    Mỗi biểu mẫu gồm: thông tin, danh sách trường nhập, hàm dựng văn bản (build), hàm kiểm tra (check). */
 (function () {
   'use strict';
@@ -263,7 +263,7 @@
     }
   });
 
-  /* ================= M06 / M13 — Thi đấu giao hữu ================= */
+  /* ================= M06 / M12 — Thi đấu giao hữu ================= */
   function friendly(o) {
     const fields = [
       { group: 'Thông tin chung' },
@@ -351,9 +351,9 @@
       }
     });
   }
-  friendly({ id: 'M06', code: 'M06', ban: false, sibling: 'M13' });
+  friendly({ id: 'M06', code: 'M06', ban: false, sibling: 'M12' });
 
-  /* ================= M07 / M10 — HLV đi quan sát giải ================= */
+  /* ================= M07 / M09 — HLV đi quan sát giải ================= */
   function observe(o) {
     T.push({
       id: o.id, code: o.code, category: 'Tờ trình', target: 'Ban huấn luyện', approver: 'Ban Giám đốc',
@@ -420,11 +420,11 @@
       }
     });
   }
-  observe({ id: 'M07', code: 'M07', ban: true, sibling: 'M10' });
+  observe({ id: 'M07', code: 'M07', ban: true, sibling: 'M09' });
 
-  /* ================= M09 — Tập luyện ngày Lễ, Chủ nhật ================= */
+  /* ================= M08 — Tập luyện ngày Lễ, Chủ nhật ================= */
   T.push({
-    id: 'M09', code: 'M09', category: 'Tờ trình', target: 'Ban huấn luyện', approver: 'Ban Giám đốc',
+    id: 'M08', code: 'M08', category: 'Tờ trình', target: 'Ban huấn luyện', approver: 'Ban Giám đốc',
     title: 'Tờ trình tập luyện ngày Lễ, Chủ nhật',
     description: 'Tờ trình xin tập luyện và hưởng chấm công ngày Lễ, Chủ nhật để chuẩn bị giải; kèm danh sách HLV, VĐV và giáo án.',
     fields: [
@@ -471,7 +471,7 @@
         M.sign([[null, { lines: ['NGƯỜI LẬP DANH SÁCH'], name: [d.nguoi_lap || ' '] }]])
       ];
       return {
-        formCode: 'M09',
+        formCode: 'M08',
         header: { left: orgTeam(S, d), date: placeDate(d, S) },
         blocks: blocks,
         notes: [NOTE_1, '(2) Phần nội dung tập luyện thay đổi tùy theo đội và mục tiêu tập luyện.', NOTE_END]
@@ -488,11 +488,11 @@
     }
   });
 
-  observe({ id: 'M10', code: 'M10', ban: false, sibling: 'M07' });
+  observe({ id: 'M09', code: 'M09', ban: false, sibling: 'M07' });
 
-  /* ================= M11 — Thông báo tập trung HLV, VĐV ================= */
+  /* ================= M10 — Thông báo tập trung HLV, VĐV ================= */
   T.push({
-    id: 'M11', code: 'M11', category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
+    id: 'M10', code: 'M10', category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
     title: 'Công văn thông báo tập trung HLV, VĐV',
     description: 'Thông báo các đơn vị, cá nhân về việc tập trung HLV, VĐV lên tập huấn theo Quyết định của Cục TDTT, kèm danh sách.',
     fields: [
@@ -540,7 +540,7 @@
           rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.don_vi || '', p.chuc_danh || '']; }) : emptyRows(5, 4) })
       );
       return {
-        formCode: 'M11',
+        formCode: 'M10',
         header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v thông báo tập trung HLV, VĐV đội tuyển ', team(d), ' quốc gia'], date: placeDate(d, S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, NOTE_END]
@@ -548,9 +548,9 @@
     }
   });
 
-  /* ================= M12 — Công văn thông báo thôi tập huấn (gửi Sở) ================= */
+  /* ================= M11 — Công văn thông báo thôi tập huấn (gửi Sở) ================= */
   T.push({
-    id: 'M12', code: 'M12', category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
+    id: 'M11', code: 'M11', category: 'Công văn', target: 'Trung tâm HLTTQG', approver: 'Ban Giám đốc ký',
     title: 'Công văn thông báo thôi tập huấn HLV, VĐV (gửi Sở)',
     description: 'Thông báo Sở VH-TT(DL) địa phương về việc thôi tập huấn HLV, VĐV theo Quyết định của Cục TDTT.',
     fields: [
@@ -598,7 +598,7 @@
           rows: list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.vai_tro || '']; }) }));
       }
       return {
-        formCode: 'M12',
+        formCode: 'M11',
         header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v thông báo thôi tập huấn ' + dt.short + '\nđội tuyển ', team(d), ' quốc gia'], date: placeDate(d, S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, '(3) Từ 03 VĐV trở lên thì kèm theo danh sách (phần mềm tự lập).', NOTE_END]
@@ -606,9 +606,9 @@
     }
   });
 
-  friendly({ id: 'M13', code: 'M13', ban: true, sibling: 'M06' });
+  friendly({ id: 'M12', code: 'M12', ban: true, sibling: 'M06' });
 
-  /* ================= M14 — Báo cáo kết quả giải ================= */
+  /* ================= M13 — Báo cáo kết quả giải ================= */
   const MEDALS = ['', 'HCV', 'HCB', 'HCĐ'];
   function medalText(lists) {
     const c = { HCV: 0, HCB: 0, 'HCĐ': 0 };
@@ -617,7 +617,7 @@
     return withNum(c.HCV) + ' HCV, ' + withNum(c.HCB) + ' HCB, ' + withNum(c['HCĐ']) + ' HCĐ';
   }
   T.push({
-    id: 'M14', code: 'M14', category: 'Báo cáo', target: 'Ban huấn luyện', approver: 'Phòng QLHL&CTCT ký xác nhận',
+    id: 'M13', code: 'M13', category: 'Báo cáo', target: 'Ban huấn luyện', approver: 'Phòng QLHL&CTCT ký xác nhận',
     title: 'Báo cáo kết quả giải thi đấu',
     description: 'Ban huấn luyện báo cáo kết quả (cá nhân, đồng đội), đánh giá chuyên môn sau giải; Phòng QLHL&CTCT ký xác nhận.',
     fields: [
@@ -692,7 +692,7 @@
       });
       blocks.push(M.sign([[{ lines: [S.phongQLHLTat] }, { pre: placeDate(d, S), lines: ['TM. BAN HUẤN LUYỆN', { text: 'Huấn luyện viên', b: false }], name: [d.ten_hlv || ' '] }]]));
       return {
-        formCode: 'M14',
+        formCode: 'M13',
         header: { left: orgPhong(S) },
         blocks: blocks,
         notes: [NOTE_1, '(2) Báo cáo của Ban huấn luyện đội tuyển không ghi số. Phòng QLHL&CTCT nhận báo cáo và ký xác nhận.', NOTE_END]
@@ -700,9 +700,9 @@
     }
   });
 
-  /* ================= M15 — Phúc đáp gửi HLV, VĐV tập huấn ================= */
+  /* ================= M14 — Phúc đáp gửi HLV, VĐV tập huấn ================= */
   T.push({
-    id: 'M15', code: 'M15', category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
+    id: 'M14', code: 'M14', category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
     title: 'Công văn phúc đáp địa phương gửi HLV, VĐV tập huấn',
     description: 'Đồng ý tiếp nhận HLV, VĐV địa phương gửi tập huấn tại Trung tâm theo công văn đề nghị và ý kiến của Ban huấn luyện.',
     fields: [
@@ -746,7 +746,7 @@
           rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.chuc_danh || '', p.ghi_chu || '']; }) : emptyRows(5, 4) })
       ];
       return {
-        formCode: 'M15',
+        formCode: 'M14',
         header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v ', F(d.vv)], date: placeDate(d, S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, NOTE_END]
@@ -758,7 +758,7 @@
     }
   });
 
-  /* ================= M16 — Tờ trình thôi tập huấn gửi Cục (mẫu cũ, giữ lại) ================= */
+  /* ================= M15 — Tờ trình thôi tập huấn gửi Cục (mẫu cũ, giữ lại) ================= */
   const peopleStop = { key: 'ds', label: 'HLV, VĐV thôi tập huấn', type: 'people', required: true, columns: [
     { key: 'vai_tro', label: 'Vai trò', type: 'select', options: ['VĐV', 'HLV'], w: 14 },
     { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 34 },
@@ -776,7 +776,7 @@
     return s;
   }
   T.push({
-    id: 'M16', code: 'M16', category: 'Tờ trình', target: 'Trung tâm HLTTQG', approver: 'Lãnh đạo Cục TDTT',
+    id: 'M15', code: 'M15', category: 'Tờ trình', target: 'Trung tâm HLTTQG', approver: 'Lãnh đạo Cục TDTT',
     title: 'Tờ trình thôi tập huấn HLV, VĐV (gửi Cục TDTT)',
     description: 'Trung tâm trình Lãnh đạo Cục TDTT, Phòng Thể thao thành tích cao phê duyệt cho thôi tập huấn HLV/VĐV.',
     fields: [
@@ -840,7 +840,7 @@
           rows: list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.don_vi || '', p.vai_tro || '', p.ly_do || '']; }) }));
       }
       return {
-        formCode: 'M16',
+        formCode: 'M15',
         header: { left: orgCenter(S), number: number(d, S.khTTrTT), date: placeDate(d, S) },
         blocks: blocks,
         notes: [NOTE_1,
@@ -852,10 +852,10 @@
     }
   });
 
-  /* ================= M17 — Biên bản nhắc nhở / vụ việc (mẫu cũ, giữ lại) ================= */
+  /* ================= M16 — Biên bản nhắc nhở / vụ việc (mẫu cũ, giữ lại) ================= */
   function hm(t) { const m = String(t || '').match(/^(\d{1,2}):(\d{2})/); return m ? [U.pad2(+m[1]), m[2]] : null; }
   T.push({
-    id: 'M17', code: 'M17', category: 'Biên bản', target: 'Phòng QLHL&CTCT', approver: 'Các bên ký',
+    id: 'M16', code: 'M16', category: 'Biên bản', target: 'Phòng QLHL&CTCT', approver: 'Các bên ký',
     title: 'Biên bản nhắc nhở / vụ việc vi phạm nội quy',
     description: 'Lập biên bản nhắc nhở VĐV, HLV vi phạm nội quy, quy chế. Mẫu 17A: có BHL chứng kiến; 17B: vụ việc chung.',
     fields: [
@@ -902,7 +902,7 @@
         M.sign([[cell(A ? 'BAN HUẤN LUYỆN' : 'NGƯỜI CHỨNG KIẾN', d.nguoi_ck || ' '), cell(A ? 'NGƯỜI ĐƯỢC NHẮC NHỞ' : 'NGƯỜI LIÊN QUAN', d.nguoi_vp || ' '), cell('NGƯỜI LẬP BIÊN BẢN', d.nguoi_lap || ' ')]])
       ];
       return {
-        formCode: 'M17' + (A ? 'A' : 'B'),
+        formCode: 'M16' + (A ? 'A' : 'B'),
         header: { left: orgPhong(S), number: number(d, S.khBB, 2), date: placeDate(d, S) },
         blocks: blocks,
         notes: [NOTE_1, '(2) Số, ký hiệu biên bản: để trống phần số, Văn thư cấp khi ban hành; ký hiệu “BB-QLHL” = Biên bản do Phòng Quản lý huấn luyện và Công tác chính trị lập.', '(3) Nội dung nhắc nhở, địa điểm thay theo vụ việc thực tế.', NOTE_END]

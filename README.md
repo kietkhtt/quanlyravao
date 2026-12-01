@@ -31,15 +31,15 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 | 3 | M03 | Đơn xin nghỉ phép HLV (01 – 02 ngày) |
 | 4 | M04 | Đơn xin nghỉ phép HLV (từ 03 ngày) |
 | 5 | M05 | Công văn phúc đáp địa phương |
-| 6 | M06 / M13 | Tờ trình thi đấu giao hữu (Thủ Đức / các Ban) |
-| 7 | M07 / M10 | Tờ trình HLV đi quan sát giải (các Ban / Thủ Đức) |
-| 8 | M09 | Tờ trình tập luyện ngày Lễ, Chủ nhật |
-| 9 | M11 | Công văn thông báo tập trung HLV, VĐV |
-| 10 | M12 | Công văn thông báo thôi tập huấn (gửi Sở) |
-| 11 | M14 | Báo cáo kết quả giải |
-| 12 | M15 | Công văn phúc đáp gửi HLV, VĐV tập huấn |
-| 13 | M16 | Tờ trình thôi tập huấn gửi Cục (mẫu cũ, giữ lại) |
-| 14 | M17 | Biên bản nhắc nhở 17A / 17B (mẫu cũ, giữ lại) |
+| 6 | M06 / M12 | Tờ trình thi đấu giao hữu (Thủ Đức / các Ban) |
+| 7 | M07 / M09 | Tờ trình HLV đi quan sát giải (các Ban / Thủ Đức) |
+| 8 | M08 | Tờ trình tập luyện ngày Lễ, Chủ nhật |
+| 9 | M10 | Công văn thông báo tập trung HLV, VĐV |
+| 10 | M11 | Công văn thông báo thôi tập huấn (gửi Sở) |
+| 11 | M13 | Báo cáo kết quả giải |
+| 12 | M14 | Công văn phúc đáp gửi HLV, VĐV tập huấn |
+| 13 | M15 | Tờ trình thôi tập huấn gửi Cục (mẫu cũ, giữ lại) |
+| 14 | M16 | Biên bản nhắc nhở 17A / 17B (mẫu cũ, giữ lại) |
 | 15 | HĐ-M1 → HĐ-M8 | Hợp đồng lao động HLV (trẻ, trưởng trẻ, trưởng tuyển, tuyển) và VĐV (trẻ, tuyển, dưới 15 tuổi) |
 
 ## Các lỗi của bản cũ đã khắc phục

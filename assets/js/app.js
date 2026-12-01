@@ -78,11 +78,11 @@
     customCache: {}                           // id -> {zip text paragraphs}
   };
 
-  // Chuyển dữ liệu theo mã mẫu cũ (BM.QLHL.xx) sang mã mới (M01–M17) — bộ biểu mẫu 01/12/2026
+  // Chuyển dữ liệu theo mã mẫu cũ (BM.QLHL.xx) sang mã mới (M01–M16) — bộ biểu mẫu 01/12/2026
   (function migrateIds() {
     if (U.store.get('idv', 1) >= 3) return;
-    const map = { BM_QLHL_01: 'M01', BM_QLHL_02: 'M02', BM_QLHL_03: 'M03', BM_QLHL_04: 'M04', BM_QLHL_05: 'M05', BM_QLHL_06: 'M06', BM_QLHL_07: 'M13',
-      BM_QLHL_08: 'M09', BM_QLHL_09: 'M09', BM_QLHL_10: 'M10', BM_QLHL_11: 'M07', BM_QLHL_12: 'M16', BM_QLHL_13: 'M12', BM_QLHL_15: 'M11', BM_QLHL_16: 'M14', BM_QLHL_17: 'M17' };
+    const map = { BM_QLHL_01: 'M01', BM_QLHL_02: 'M02', BM_QLHL_03: 'M03', BM_QLHL_04: 'M04', BM_QLHL_05: 'M05', BM_QLHL_06: 'M06', BM_QLHL_07: 'M12',
+      BM_QLHL_08: 'M08', BM_QLHL_09: 'M08', BM_QLHL_10: 'M09', BM_QLHL_11: 'M07', BM_QLHL_12: 'M15', BM_QLHL_13: 'M11', BM_QLHL_15: 'M10', BM_QLHL_16: 'M13', BM_QLHL_17: 'M16' };
     const w = {};
     Object.keys(st.work).forEach(function (k) { const n = map[k] || k; if (!w[n] || k === 'BM_QLHL_09') w[n] = st.work[k]; });
     st.work = w;
@@ -90,7 +90,20 @@
     st.history.forEach(function (x) { if (map[x.tplId]) x.tplId = map[x.tplId]; });
     if (map[st.tplId]) st.tplId = map[st.tplId];
     U.store.set('work', st.work); U.store.set('drafts', st.drafts); U.store.set('history', st.history); U.store.set('lastTpl', st.tplId);
-    U.store.set('idv', 3);
+    U.store.set('idv', 4); // đã ánh xạ thẳng sang mã mới nhất
+  })();
+  // Đánh số lại liền mạch (bỏ khoảng trống M08): M09→M08 … M17→M16
+  (function renumber() {
+    if (U.store.get('idv', 1) >= 4) return;
+    const map = { M09: 'M08', M10: 'M09', M11: 'M10', M12: 'M11', M13: 'M12', M14: 'M13', M15: 'M14', M16: 'M15', M17: 'M16' };
+    const w = {};
+    Object.keys(st.work).forEach(function (k) { w[map[k] || k] = st.work[k]; });
+    st.work = w;
+    st.drafts.forEach(function (x) { if (map[x.tplId]) { x.tplId = map[x.tplId]; x.code = x.tplId; } });
+    st.history.forEach(function (x) { if (map[x.tplId]) { x.tplId = map[x.tplId]; x.code = x.tplId; } });
+    if (map[st.tplId]) st.tplId = map[st.tplId];
+    U.store.set('work', st.work); U.store.set('drafts', st.drafts); U.store.set('history', st.history); U.store.set('lastTpl', st.tplId);
+    U.store.set('idv', 4);
   })();
 
   function allTemplates() { return BUILTIN.concat(st.customs.map(customToTemplate)); }
@@ -1085,7 +1098,7 @@
     { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng QL Nuôi dưỡng và YHTT (đầy đủ)'], ['phongNNNgan', 'Phòng QL Nuôi dưỡng và YHTT (trong nội dung)'], ['phongNNTat', 'Phòng QL Nuôi dưỡng và YHTT (khối ký)'], ['phongNNNoiNhan', 'Phòng QL Nuôi dưỡng và YHTT (nơi nhận)'], ['phongCTTB', 'Phòng QL Công trình, thiết bị (đầy đủ)'], ['phongCTTBTat', 'Phòng QL Công trình, thiết bị (khối ký)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
     { legend: 'Ký hiệu văn bản', items: [['khCV', 'Công văn của Trung tâm'], ['khTTrTT', 'Tờ trình của Trung tâm'], ['khTTrBHL', 'Tờ trình của Ban huấn luyện'], ['khBC', 'Báo cáo của Ban huấn luyện'], ['khBB', 'Biên bản của Phòng']] },
     { legend: 'Nơi nhận — dòng Lưu', items: [['luu', 'Lưu (VD: VT, QLHL)'], ['nguoiSoan', 'Viết tắt tên người soạn (VD: NVA)'], ['soBanLuu', 'Số bản lưu (VD: 02)']] },
-    { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm (QĐ 1584)', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (QĐ 282)', 'textarea'], ['canCu1115', 'Căn cứ điều kiện tiếp nhận VĐV địa phương (M15)', 'textarea'], ['lienHe', 'Người liên hệ hỗ trợ địa phương (M15)', 'textarea']] },
+    { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm (QĐ 1584)', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (QĐ 282)', 'textarea'], ['canCu1115', 'Căn cứ điều kiện tiếp nhận VĐV địa phương (M14)', 'textarea'], ['lienHe', 'Người liên hệ hỗ trợ địa phương (M14)', 'textarea']] },
     { legend: 'Hợp đồng lao động — Bên A', items: [['khHD', 'Ký hiệu hợp đồng'], ['hdDaiDien', 'Người đại diện'], ['hdChucVu', 'Chức vụ'], ['hdKyTen', 'Họ tên ký'], ['hdDiaChi', 'Địa chỉ'], ['hdDienThoai', 'Điện thoại']] },
     { legend: 'Hợp đồng lao động — Căn cứ, mức tiền/ngày (NĐ 349/2025)', items: [['canCuBLLD', 'Căn cứ Bộ luật Lao động', 'textarea'], ['canCuND145', 'Căn cứ Nghị định 145/2020', 'textarea'], ['canCuND349', 'Căn cứ Nghị định 349/2025', 'textarea'],
       ['luongHlvTre', 'HLV đội trẻ (đồng/ngày)'], ['luongHlvTruongTre', 'HLV trưởng đội trẻ'], ['luongHlvTuyen', 'HLV đội tuyển'], ['luongHlvTruongTuyen', 'HLV trưởng đội tuyển'], ['luongVdvTre', 'VĐV đội trẻ'], ['luongVdvTuyen', 'VĐV đội tuyển'],
@@ -1153,7 +1166,7 @@
       '<li><b>M03</b> – HLV nghỉ 01 – 02 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
       '<li><b>M04</b> – HLV nghỉ từ 03 ngày: Ban Giám đốc phê duyệt.</li>' +
       '</ul><p class="muted">Phần mềm tự tính số ngày và gợi ý chuyển đúng mẫu.</p></div>' +
-      '<div class="sec"><h4>2. Đội tập huấn tại Thủ Đức hay tại các Ban</h4><p>Các Ban: Đà Lạt, Cần Thơ, Mũi Né. Đội tại các Ban hoặc địa điểm khác dùng M13 (giao hữu), M07 (quan sát giải); đội tại Thủ Đức dùng M06, M10. Bấm nút <b>“Đội tập huấn tại”</b> để chuyển, rồi chọn Ban; nơi khác (Hải Phòng, An Giang…) chọn <b>“Địa điểm khác”</b> và tự điền đơn vị tiếp nhận. Nơi nhận và khối ký tự đổi từ ' + U.esc(S.phongNNNgan) + ' sang đơn vị đã chọn.</p></div>' +
+      '<div class="sec"><h4>2. Đội tập huấn tại Thủ Đức hay tại các Ban</h4><p>Các Ban: Đà Lạt, Cần Thơ, Mũi Né. Đội tại các Ban hoặc địa điểm khác dùng M12 (giao hữu), M07 (quan sát giải); đội tại Thủ Đức dùng M06, M09. Bấm nút <b>“Đội tập huấn tại”</b> để chuyển, rồi chọn Ban; nơi khác (Hải Phòng, An Giang…) chọn <b>“Địa điểm khác”</b> và tự điền đơn vị tiếp nhận. Nơi nhận và khối ký tự đổi từ ' + U.esc(S.phongNNNgan) + ' sang đơn vị đã chọn.</p></div>' +
       '<div class="sec"><h4>3. Số, ký hiệu và bản chính thức</h4><p>Mã M01, M02… chỉ dùng quản lý trong SOP. Để trống ô <b>Số văn bản</b> cho Văn thư cấp số. Chọn <b>Bản chính thức</b> để tự xoá mã biểu mẫu, các số chỉ dẫn (1), (2)… và trang Lưu ý.</p></div>' +
       '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
       '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +
