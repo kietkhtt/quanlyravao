@@ -200,7 +200,7 @@
       if (!p.id) { lines.push([String(lines.length), String(p.rec._row), p.rec.ho_ten || '', '', '', p.err]); continue; }
       const fd = A.filled(p.t, p.d);
       const doc = Object.assign(p.t.build(fd, S), { fileTitle: p.t.title });
-      const blob = await M.toDocx(doc, { clean: clean });
+      const blob = await M.toDocx(doc, { clean: clean, fit: window.PAGINATE ? window.PAGINATE.render(doc, clean, M).level : 0 });
       n++;
       let name = A.safeName(U.num2(n).padStart(3, '0') + ' - ' + p.t.code + ' - ' + (p.rec.ho_ten || 'Khong ten')) + '.docx';
       if (used[name]) name = name.replace(/\.docx$/, ' (' + (++used[name]) + ').docx'); else used[name] = 1;

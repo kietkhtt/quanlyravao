@@ -6,7 +6,7 @@ window.QLHL_DATA = {
    "ten": "Thành phố Hồ Chí Minh",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Nam",
-   "so": "Sở Văn hóa và Thể thao TP. Hồ Chí Minh",
+   "so": "Sở Văn hóa và Thể thao Thành phố Hồ Chí Minh",
    "diaBanCu": [
     "TP. Hồ Chí Minh",
     "Bình Dương",
@@ -18,7 +18,7 @@ window.QLHL_DATA = {
    "ten": "Thành phố Hà Nội",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Bắc",
-   "so": "Sở Văn hóa và Thể thao TP. Hà Nội",
+   "so": "Sở Văn hóa và Thể thao thành phố Hà Nội",
    "diaBanCu": [
     "Hà Nội"
    ],
@@ -28,7 +28,7 @@ window.QLHL_DATA = {
    "ten": "Thành phố Hải Phòng",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Bắc",
-   "so": "Sở Văn hóa và Thể thao TP. Hải Phòng",
+   "so": "Sở Văn hóa và Thể thao thành phố Hải Phòng",
    "diaBanCu": [
     "Hải Phòng",
     "Hải Dương"
@@ -39,7 +39,7 @@ window.QLHL_DATA = {
    "ten": "Thành phố Đà Nẵng",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Trung",
-   "so": "Sở Văn hóa và Thể thao TP. Đà Nẵng",
+   "so": "Sở Văn hóa và Thể thao thành phố Đà Nẵng",
    "diaBanCu": [
     "Đà Nẵng",
     "Quảng Nam"
@@ -50,7 +50,7 @@ window.QLHL_DATA = {
    "ten": "Thành phố Cần Thơ",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Nam",
-   "so": "Sở Văn hóa, Thể thao và Du lịch TP. Cần Thơ",
+   "so": "Sở Văn hóa, Thể thao và Du lịch thành phố Cần Thơ",
    "diaBanCu": [
     "Cần Thơ",
     "Sóc Trăng",
@@ -62,7 +62,7 @@ window.QLHL_DATA = {
    "ten": "Thành phố Huế",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Trung",
-   "so": "Sở Văn hóa và Thể thao TP. Huế",
+   "so": "Sở Văn hóa và Thể thao thành phố Huế",
    "diaBanCu": [
     "Huế",
     "Thừa Thiên Huế"
@@ -374,12 +374,12 @@ window.QLHL_DATA = {
   }
  ],
  "trungTamTDTT": [
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao TP. Hồ Chí Minh",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao TP. Hà Nội",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao TP. Hải Phòng",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao TP. Đà Nẵng",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao TP. Cần Thơ",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao TP. Huế",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao Thành phố Hồ Chí Minh",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Hà Nội",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Hải Phòng",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Đà Nẵng",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Cần Thơ",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Huế",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Lai Châu",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Điện Biên",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Sơn La",

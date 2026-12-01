@@ -538,7 +538,7 @@
         { key: 'chuc_danh', label: 'Chức danh', type: 'text', list: ['HLV trưởng', 'HLV', 'VĐV'], w: 25 }
       ] },
       { group: 'Nơi nhận' },
-      { key: 'kinh_gui', label: 'Kính gửi', type: 'tags', listType: 'so', required: true, help: 'Bấm “Lấy từ danh sách” để tự điền Sở theo đơn vị của HLV, VĐV.', suggestFrom: 'ds' },
+      { key: 'kinh_gui', label: 'Kính gửi', type: 'tags', listType: 'so', required: true, help: 'Tự điền theo cột “Đơn vị” của danh sách: Sở VH-TT(DL) các tỉnh, Trung tâm TDTT Quân đội, Trung tâm HL&TĐ TDTT Công an nhân dân. Sửa tay thì phần mềm giữ nguyên nội dung Anh/Chị đã sửa.', suggestFrom: 'ds' },
       fSo, fNgay()
     ],
     sample: { doi_tuyen: 'Xe đạp', so_qd: '180', ds: [{ ho_ten: 'Phạm Văn Long', don_vi: 'An Giang', chuc_danh: 'HLV trưởng' }, { ho_ten: 'Nguyễn Thị Bích', don_vi: 'Đồng Tháp', chuc_danh: 'VĐV' }], kinh_gui: ['Sở Văn hóa, Thể thao và Du lịch tỉnh An Giang', 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Tháp'] },
@@ -546,8 +546,9 @@
     build: function (d, S) {
       const list = people(d);
       const recv = (d.kinh_gui || []).filter(Boolean);
-      const kg = recv.map(function (s, i) { return ['- ' + endDot(s) + (i === recv.length - 1 ? '.' : ';')]; });
-      if (!kg.length) kg.push(['- ', F('', '…………………'), '.']);
+      // 1 nơi nhận: ghi liền sau "Kính gửi:"; nhiều nơi: gạch đầu dòng, chấm phẩy, dấu chấm ở nơi cuối
+      const kg = recv.length === 1 ? [[endDot(recv[0])]] : recv.map(function (s, i) { return ['- ' + endDot(s) + (i === recv.length - 1 ? '.' : ';')]; });
+      if (!kg.length) kg.push([F('', '…………………')]);
       const items = String(d.giay_to || '').split('\n').map(function (s) { return endDot(s); }).filter(Boolean);
       const blocks = [
         M.kinhGui(kg),

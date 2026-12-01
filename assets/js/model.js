@@ -9,10 +9,17 @@
   const CONTENT_W = PAGE.w - PAGE.left - PAGE.right; // 9071
   const FONT = 'Times New Roman';
   const BODY_PT = 14;
+  // Chiều cao 1 dòng đơn của Times New Roman = 1,149 × cỡ chữ (Word, LibreOffice và trình duyệt dùng cùng số đo này)
+  const LHF = 1.149;
+  function lhPt(size, line) { return (size || BODY_PT) * LHF * (line || 276) / 240; }
+  // Mức co giãn để văn bản vừa trang (0 = chuẩn; 1, 2 = giảm nhẹ khoảng cách đoạn, giãn dòng; vẫn trong giới hạn NĐ 30)
+  const FIT = [{ af: 1, line: 276 }, { af: 0.67, line: 264 }, { af: 0.5, line: 252 }];
 
   /* ===== Bộ dựng khối (dùng trong định nghĩa biểu mẫu) ===== */
   const M = {};
   M.PAGE = PAGE;
+  M.lhPt = lhPt;
+  M.FIT_LEVELS = FIT.length;
 
   // Run: đoạn chữ. Chuỗi thường tự chuyển thành run.
   M.run = function (text, o) { return Object.assign({ text: String(text == null ? '' : text) }, o || {}); };
@@ -171,6 +178,29 @@
     });
   }
   const CONTENT_PT = (PAGE.w - PAGE.left - PAGE.right) / 20; // 453,5 pt
+  M.fit = function (doc, level) {
+    level = Math.max(0, Math.min(FIT.length - 1, level || 0));
+    const f = FIT[level];
+    const d = Object.assign({}, doc, { fit: level });
+    d.blocks = doc.blocks.map(function (b) {
+      if (b.t === 'p') return Object.assign({}, b, { after: Math.round((b.after == null ? 6 : b.after) * f.af * 2) / 2, line: (b.line == null || b.line === 276) ? f.line : b.line });
+      if (b.t === 'kinhgui' || b.t === 'grid') return Object.assign({}, b, { af: f.af, line: f.line });
+      if (b.t === 'title') return Object.assign({}, b, { before: Math.round((b.before == null ? 18 : b.before) * f.af) });
+      if (b.t === 'sign' || b.t === 'closing') return level ? Object.assign({}, b, { compact: true }) : b;
+      return b;
+    });
+    return d;
+  };
+  // Đoạn "Trân trọng" và đoạn nội dung liền trước phải đi cùng trang với khối ký
+  function markKeep(blocks) {
+    const out = blocks.slice();
+    out.forEach(function (b, i) {
+      if (b.t !== 'closing' && b.t !== 'sign') return;
+      let k = i - 1, n = 0;
+      while (k >= 0 && n < 2 && out[k].t === 'p') { out[k] = Object.assign({}, out[k], n === 0 ? { kn: true } : { kn2: true }); k--; n++; }
+    });
+    return out;
+  }
   M.layout = function (doc, clean) {
     const d = Object.assign({}, doc);
     if (doc.header) {
@@ -179,7 +209,7 @@
       if (h.date) h.date = applyBreaks(h.date, 5250 / 20 - 6, 13, false, true, clean);
       d.header = h;
     }
-    d.blocks = doc.blocks.map(function (b) {
+    d.blocks = markKeep(doc.blocks).map(function (b) {
       if (b.t === 'title') return Object.assign({}, b, { subs: b.subs.map(function (s) { return applyBreaks(s, CONTENT_PT - 30, 14, true, false, clean); }) });
       if (b.t === 'apptitle') return Object.assign({}, b, { lines: b.lines.map(function (s) { return applyBreaks(s, CONTENT_PT - 30, 14, true, false, clean); }), sub: applyBreaks(b.sub, CONTENT_PT - 30, 13, false, true, clean) });
       if (b.t === 'sign') {
@@ -230,6 +260,7 @@
     if (p.indent === true) st.push('text-indent:1.27cm');
     if (typeof p.indentLeft === 'number') st.push('padding-left:' + (p.indentLeft / 567).toFixed(2) + 'cm');
     st.push('font-size:' + (p.size || BODY_PT) + 'pt');
+    st.push('line-height:' + lhPt(p.size, p.line).toFixed(2) + 'pt');
     if (p.b) st.push('font-weight:700');
     if (p.i) st.push('font-style:italic');
     st.push('margin:' + (p.before || 0) + 'pt 0 ' + (p.after == null ? 6 : p.after) + 'pt 0');
@@ -258,7 +289,7 @@
     if (c.pre) s += '<div class="d-pre">' + runsHTML(c.pre, clean) + '</div>';
     (c.lines || []).forEach(function (l) { s += '<div class="d-st">' + runsHTML(l, clean) + '</div>'; });
     if (c.sub) s += '<div class="d-sub">' + runsHTML(c.sub, clean) + '</div>';
-    s += '<div class="d-space' + (c.small ? ' sm' : '') + '"></div>';
+    s += '<div class="d-space" style="height:' + (lhPt(14, 276) * (c.compact ? 3 : 4)).toFixed(1) + 'pt"></div>';
     if (c.name) s += '<div class="d-name">' + runsHTML(c.name, clean) + '</div>';
     return '<td>' + s + '</td>';
   }
@@ -283,7 +314,7 @@
 
   M.toHTML = function (doc, opts) {
     const clean = !!opts.clean;
-    doc = M.layout(doc, clean);
+    doc = M.layout(M.fit(doc, opts.fit), clean);
     const pages = [[]];
     if (doc.formLabel) pages[0].push('<div class="d-label">' + U.esc(doc.formLabel) + '</div>');
     else if (!clean && doc.formCode) pages[0].push('<div class="d-code">' + U.esc(doc.formCode) + '<sup>(1)</sup></div>');
@@ -294,35 +325,39 @@
       const cur = pages[pages.length - 1];
       switch (b.t) {
         case 'pb': pages.push([]); break;
-        case 'p': cur.push('<p class="d-p" style="' + pStyle(b) + '">' + runsHTML(b.runs, clean) + '</p>'); break;
+        case 'p': cur.push('<p class="d-p' + (b.kn ? ' kn' : '') + (b.kn2 ? ' kn2' : '') + '" style="' + pStyle(b) + '">' + runsHTML(b.runs, clean) + '</p>'); break;
         case 'gap': cur.push('<div style="height:' + b.h + 'pt"></div>'); break;
         case 'title':
-          cur.push('<div class="d-title"><div class="m">' + U.esc(b.main) + '</div>' +
+          cur.push('<div class="d-title kn" style="margin-top:' + (b.before == null ? 18 : b.before) + 'pt"><div class="m">' + U.esc(b.main) + '</div>' +
             b.subs.map(function (s) { return '<div class="s">' + runsHTML(s, clean) + '</div>'; }).join('') +
             (b.rule ? '<div class="d-rule t"></div>' : '') + '</div>');
           break;
         case 'apptitle':
-          cur.push('<div class="d-title app">' + b.lines.map(function (l) { return '<div class="m">' + runsHTML(l, clean) + '</div>'; }).join('') +
+          cur.push('<div class="d-title app kn">' + b.lines.map(function (l) { return '<div class="m">' + runsHTML(l, clean) + '</div>'; }).join('') +
             (b.sub && b.sub.length ? '<div class="i">' + runsHTML(b.sub, clean) + '</div>' : '') + '</div>');
           break;
         case 'kinhgui':
-          if (b.items.length <= 1) {
-            cur.push('<p class="d-kg one">Kính gửi: ' + runsHTML(b.items[0] || [M.F('', '……………')], clean) + '</p>');
-          } else {
-            cur.push('<div class="d-kg many"><div class="kgl">Kính gửi:</div><div class="items">' +
-              b.items.map(function (it) { return '<div>' + runsHTML(it, clean) + '</div>'; }).join('') + '</div></div>');
+          {
+            const af = b.af || 1, kst = 'margin:' + (6 * af) + 'pt 0 ' + (12 * af) + 'pt;line-height:' + lhPt(14, b.line).toFixed(2) + 'pt';
+            if (b.items.length <= 1) {
+              cur.push('<p class="d-kg one" style="' + kst + '">Kính gửi: ' + runsHTML(b.items[0] || [M.F('', '……………')], clean) + '</p>');
+            } else {
+              cur.push('<div class="d-kg many" style="' + kst + '"><div class="kgl">Kính gửi:</div><div class="items">' +
+                b.items.map(function (it) { return '<div>' + runsHTML(it, clean) + '</div>'; }).join('') + '</div></div>');
+            }
           }
           break;
         case 'table': cur.push(tableHTML(b, clean)); break;
         case 'grid':
-          cur.push('<table class="d-grid" style="font-size:' + b.size + 'pt"><colgroup>' + b.widths.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><tbody>' +
-            b.rows.map(function (row) { return '<tr>' + row.map(function (c) { return '<td style="padding-bottom:' + b.after + 'pt">' + runsHTML(c || [], clean) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
+          cur.push('<table class="d-grid" style="font-size:' + b.size + 'pt;line-height:' + lhPt(b.size, b.line).toFixed(2) + 'pt"><colgroup>' + b.widths.map(function (w) { return '<col style="width:' + w + '%">'; }).join('') + '</colgroup><tbody>' +
+            b.rows.map(function (row) { return '<tr>' + row.map(function (c) { return '<td style="padding-bottom:' + (b.after * (b.af || 1)) + 'pt">' + runsHTML(c || [], clean) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>');
           break;
         case 'sign':
-          if (b.date) cur.push('<p class="d-signdate">' + runsHTML(b.date, clean) + '</p>');
-          b.rows.forEach(function (row) {
+          if (b.date) cur.push('<p class="d-signdate kn">' + runsHTML(b.date, clean) + '</p>');
+          b.rows.forEach(function (row, ri) {
             const n = row.length, w = 'style="width:' + (100 / n).toFixed(2) + '%"';
-            cur.push('<table class="d-sign' + (b.compact ? ' compact' : '') + '"><tr>' + row.map(function (c) {
+            const mt = ri > 0 ? 0 : (b.date ? 3 : lhPt(14, 240) + 6);
+            cur.push('<table class="d-sign" style="margin-top:' + mt.toFixed(1) + 'pt"><tr>' + row.map(function (c) {
               let s = '';
               if (c) {
                 if (c.pre) s += '<div class="d-pre">' + runsHTML(c.pre, clean) + '</div>';
@@ -332,14 +367,14 @@
               }
               return '<td ' + w + '>' + s + '</td>';
             }).join('') + '</tr><tr>' + row.map(function (c) {
-              return '<td ' + w + '><div class="d-space"></div>' + (c && c.name ? '<div class="d-name">' + runsHTML(c.name, clean) + '</div>' : '') + '</td>';
+              return '<td ' + w + '><div class="d-space" style="height:' + (lhPt(14, 276) * (b.compact ? 3 : 4)).toFixed(1) + 'pt"></div>' + (c && c.name ? '<div class="d-name">' + runsHTML(c.name, clean) + '</div>' : '') + '</td>';
             }).join('') + '</tr></table>');
           });
           break;
         case 'closing':
           cur.push('<table class="d-close"><tr><td class="nn"><div class="nnl">Nơi nhận:</div>' +
             b.noiNhan.map(function (l) { return '<div>' + runsHTML(l, clean) + '</div>'; }).join('') + '</td>' +
-            signCellHTML(b.signer, clean).replace('<td>', '<td class="sg">') + '</tr></table>');
+            signCellHTML(Object.assign({}, b.signer, { compact: b.compact }), clean).replace('<td>', '<td class="sg">') + '</tr></table>');
           break;
         case 'notes':
           cur.push('<div class="d-notes"><div class="h">LƯU Ý:</div>' + b.items.map(function (it) {
@@ -358,11 +393,12 @@
     const D = window.docx;
     if (!D) throw new Error('Chưa tải được thư viện xuất Word (vendor/docx.iife.js).');
     const clean = !!opts.clean;
-    doc = M.layout(doc, clean);
+    doc = M.layout(M.fit(doc, opts.fit), clean);
     const NONE = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
     const NOB = { top: NONE, bottom: NONE, left: NONE, right: NONE, insideHorizontal: NONE, insideVertical: NONE };
     const LINE = { style: D.BorderStyle.SINGLE, size: 4, color: '000000' };
     const ALL = { top: LINE, bottom: LINE, left: LINE, right: LINE, insideHorizontal: LINE, insideVertical: LINE };
+    const AUTO = D.LineRuleType ? D.LineRuleType.AUTO : 'auto';
     const AL = { both: D.AlignmentType.JUSTIFIED, left: D.AlignmentType.LEFT, center: D.AlignmentType.CENTER, right: D.AlignmentType.RIGHT };
 
     function tr(r, base) {
@@ -395,7 +431,7 @@
         children: runs(list, { size: o.size, b: o.b, i: o.i }),
         alignment: AL[o.align || 'both'],
         indent: o.indent === true ? { firstLine: 720 } : (typeof o.indentLeft === 'number' ? { left: o.indentLeft } : undefined),
-        spacing: { before: Math.round((o.before || 0) * 20), after: Math.round((o.after == null ? 6 : o.after) * 20), line: o.line || 276 },
+        spacing: { before: Math.round((o.before || 0) * 20), after: Math.round((o.after == null ? 6 : o.after) * 20), line: o.line || 276, lineRule: AUTO },
         keepNext: !!o.keepNext,
         pageBreakBefore: !!o.pageBreakBefore
       });
@@ -436,7 +472,7 @@
     function push(el) {
       if (nextBreak) {
         // chèn ngắt trang trước phần tử kế tiếp
-        pending.push(new D.Paragraph({ children: [new D.PageBreak()], spacing: { before: 0, after: 0 } }));
+        pending.push(new D.Paragraph({ children: [new D.PageBreak()], spacing: { before: 0, after: 0, line: 20, lineRule: D.LineRuleType ? D.LineRuleType.EXACT : undefined } }));
         nextBreak = false;
       }
       pending.push(el);
@@ -450,7 +486,7 @@
         rows: [new D.TableRow({ children: [cell([cpara([{ text: doc.formCode, b: true }, { text: '(1)', sup: true, b: true }], { size: 11, before: 2, after: 2 })], 2000, { borders: ALL })] })],
         width: { size: 2000, type: D.WidthType.DXA }, columnWidths: [2000], alignment: D.AlignmentType.RIGHT, borders: ALL
       }));
-      push(new D.Paragraph({ children: [], spacing: { before: 0, after: 80 } }));
+      push(new D.Paragraph({ children: [], spacing: { before: 0, after: 80, line: 240, lineRule: AUTO } }));
     }
 
     // Phần đầu văn bản (Quốc hiệu, tên cơ quan, số, ký hiệu, địa danh)
@@ -483,27 +519,30 @@
     blocks.forEach(function (b) {
       switch (b.t) {
         case 'pb': nextBreak = true; break;
-        case 'gap': push(new D.Paragraph({ children: [], spacing: { before: 0, after: Math.round(b.h * 20), line: 240 } })); break;
-        case 'p': push(para(b.runs, b)); break;
+        case 'gap': push(new D.Paragraph({ children: [], spacing: { before: 0, after: Math.round(b.h * 20), line: 240, lineRule: AUTO } })); break;
+        case 'p': push(para(b.runs, Object.assign({}, b, { keepNext: !!(b.keepNext || b.kn || b.kn2) }))); break;
         case 'title':
           push(cpara([{ text: b.main, b: true }], { size: 14, before: b.before == null ? 18 : b.before, keepNext: true }));
           b.subs.forEach(function (s) { push(cpara(s, { size: 14, b: true, keepNext: true })); });
           if (b.rule) push(rule(3300));
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240 } }));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240, lineRule: AUTO } }));
           break;
         case 'apptitle':
           b.lines.forEach(function (l, i) { push(cpara(l, { size: 14, b: true, before: i === 0 ? 0 : 0, keepNext: true })); });
           if (b.sub && b.sub.length) push(cpara(b.sub, { size: 13, i: true, before: 2, keepNext: true }));
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240 } }));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240, lineRule: AUTO } }));
           break;
         case 'kinhgui':
-          if (b.items.length <= 1) {
-            push(para(['Kính gửi: '].concat(b.items[0] || [M.F('', '……………')]), { align: 'center', indent: false, before: 6, after: 12 }));
-          } else {
-            push(para(['Kính gửi:'], { align: 'left', indent: false, indentLeft: 1134, before: 6, after: 0, keepNext: true }));
-            b.items.forEach(function (it, i) {
-              push(para(it, { align: 'left', indent: false, indentLeft: 2268, after: i === b.items.length - 1 ? 12 : 0 }));
-            });
+          {
+            const af = b.af || 1;
+            if (b.items.length <= 1) {
+              push(para(['Kính gửi: '].concat(b.items[0] || [M.F('', '……………')]), { align: 'center', indent: false, before: 6 * af, after: 12 * af, line: b.line }));
+            } else {
+              push(para(['Kính gửi:'], { align: 'left', indent: false, indentLeft: 1134, before: 6 * af, after: 0, keepNext: true, line: b.line }));
+              b.items.forEach(function (it, i) {
+                push(para(it, { align: 'left', indent: false, indentLeft: 2268, after: i === b.items.length - 1 ? 12 * af : 0, line: b.line }));
+              });
+            }
           }
           break;
         case 'grid': {
@@ -511,10 +550,10 @@
           const NM = { top: 0, bottom: 0, left: 0, right: 0 };
           push(table(b.rows.map(function (row) {
             return new D.TableRow({ cantSplit: true, children: row.map(function (c, ci) {
-              return cell([para(c || [], { align: 'left', indent: false, size: b.size, before: 0, after: b.after })], gw[ci], { margins: NM });
+              return cell([para(c || [], { align: 'left', indent: false, size: b.size, before: 0, after: b.after * (b.af || 1), line: b.line })], gw[ci], { margins: NM });
             }) });
           }), gw));
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 0, line: 120 } }));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 0, line: 120, lineRule: AUTO } }));
           break;
         }
         case 'table': {
@@ -541,13 +580,13 @@
             }));
           });
           push(table(rows, widths, ALL));
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120 } }));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240, lineRule: AUTO } }));
           break;
         }
         case 'sign': {
           // Gộp mọi hàng chữ ký vào 1 bảng lưới 6 cột, giữ liền khối (không tách trang)
           const G = 6, cw = Math.floor(CONTENT_W / G), widths6 = [cw, cw, cw, cw, cw, CONTENT_W - cw * 5];
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: b.date ? 60 : 120 }, keepNext: true }));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: b.date ? 60 : 120, line: 240, lineRule: AUTO }, keepNext: true }));
           if (b.date) push(para(b.date, { align: 'right', indent: false, size: 13, i: true, after: 0, keepNext: true }));
           const trs = [];
           b.rows.forEach(function (row) {
@@ -563,8 +602,8 @@
           const LW = 4300, RW = CONTENT_W - LW;
           const left = [para([{ text: 'Nơi nhận:', b: true, i: true }], { size: 12, align: 'left', indent: false, after: 0, line: 240 })]
             .concat(b.noiNhan.map(function (l) { return para(l, { size: 11, align: 'left', indent: false, after: 0, line: 240 }); }));
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120 } }));
-          push(table([new D.TableRow({ cantSplit: true, children: [cell(left, LW), cell(signCellDocx(b.signer), RW)] })], [LW, RW]));
+          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240, lineRule: AUTO } }));
+          push(table([new D.TableRow({ cantSplit: true, children: [cell(left, LW), cell(signCellDocx(b.signer, b.compact), RW)] })], [LW, RW]));
           break;
         }
         case 'notes':
@@ -585,12 +624,12 @@
     function signFootDocx(c, compact) {
       const out = [];
       const space = compact ? 3 : 4;
-      for (let i = 0; i < space; i++) out.push(new D.Paragraph({ children: [], keepNext: i < space - 1 || !!(c && c.name), spacing: { before: 0, after: 0, line: 276 } }));
+      for (let i = 0; i < space; i++) out.push(new D.Paragraph({ children: [], keepNext: i < space - 1 || !!(c && c.name), spacing: { before: 0, after: 0, line: 276, lineRule: AUTO } }));
       if (c && c.name) out.push(cpara(c.name, { size: 14, b: true, after: 10 }));
       return out;
     }
-    function signCellDocx(c) {
-      return signHeadDocx(c).concat(signFootDocx(c, false));
+    function signCellDocx(c, compact) {
+      return signHeadDocx(c).concat(signFootDocx(c, !!compact));
     }
 
     const document_ = new D.Document({

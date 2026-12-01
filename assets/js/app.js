@@ -175,6 +175,9 @@
   function soFromUnit(unit) {
     const f = U.fold(unit);
     if (!f) return '';
+    // Đơn vị lực lượng vũ trang (xét trước tên tỉnh, VD "Công an Hà Nội")
+    if (/quan doi|quan khu|bo quoc phong|the cong|\bbqp\b|qdnd/.test(f)) return 'Trung tâm Thể dục Thể thao Quân đội';
+    if (/cong an|\bcand\b|\bbca\b/.test(f)) return 'Trung tâm Huấn luyện và Thi đấu Thể dục thể thao Công an Nhân dân';
     let hit = null;
     DATA.tinhThanh.forEach(function (t) {
       if (hit) return;
@@ -182,6 +185,28 @@
       if (names.some(function (n) { const x = U.fold(n).replace(/^tp\.?\s*/, ''); return x && (f === x || f.indexOf(x) >= 0); })) hit = t;
     });
     return hit ? hit.so : '';
+  }
+  // Danh sách nơi nhận suy ra từ đơn vị của HLV, VĐV (không trùng, giữ thứ tự)
+  function recipientsFrom(ppl) {
+    const out = [];
+    (ppl || []).forEach(function (p) { const so = soFromUnit(p && p.don_vi); if (so && out.indexOf(so) < 0) out.push(so); });
+    return out;
+  }
+  // Ô "Kính gửi" tự cập nhật theo danh sách, trừ khi người dùng đã tự sửa
+  const autoRedraw = {};
+  function autoRecipients(t, d, changedKey) {
+    (t.fields || []).forEach(function (f) {
+      if (!f.suggestFrom) return;
+      const flag = f.key + '__manual';
+      if (changedKey === f.key) { d[flag] = (d[f.key] || []).some(function (x) { return String(x || '').trim(); }); return; }
+      if (d[flag]) return;
+      if (changedKey && changedKey !== f.suggestFrom) return;
+      const next = recipientsFrom(d[f.suggestFrom]);
+      const cur = Array.isArray(d[f.key]) ? d[f.key] : (d[f.key] = []);
+      if (next.join('|') === cur.join('|')) return;
+      cur.length = 0; next.forEach(function (x) { cur.push(x); });
+      if (autoRedraw[f.key]) autoRedraw[f.key]();
+    });
   }
 
   /* ================= DỮ LIỆU BIỂU MẪU ================= */
@@ -326,6 +351,7 @@
     const t = tpl(), d = data();
     const before = visKey(t, d);
     d[key] = value;
+    autoRecipients(t, d, key);
     persistWork();
     if ((opts && opts.rerender) || visKey(t, d) !== before) renderForm();
     else refreshAutoHints();
@@ -571,6 +597,9 @@
     const box = document.createElement('div');
     box.className = 'tags';
     const list = d[f.key] = Array.isArray(d[f.key]) ? d[f.key] : [];
+    if (f.suggestFrom && !d[f.key + '__manual'] && !list.some(function (x) { return String(x || '').trim(); })) {
+      list.length = 0; recipientsFrom(d[f.suggestFrom]).forEach(function (x) { list.push(x); });
+    }
     function draw() {
       box.innerHTML = '';
       list.forEach(function (v, i) {
@@ -586,10 +615,12 @@
       const add = document.createElement('button'); add.type = 'button'; add.className = 'btn sm'; add.textContent = '+ Thêm nơi nhận';
       add.addEventListener('click', function () { list.push(''); draw(); onChange(f.key, list); const ins = box.querySelectorAll('input'); if (ins.length) ins[ins.length - 1].focus(); });
       foot.appendChild(add);
+      autoRedraw[f.key] = draw;
       if (f.suggestFrom) {
         const sug = document.createElement('button'); sug.type = 'button'; sug.className = 'btn ghost sm'; sug.textContent = 'Lấy từ danh sách HLV, VĐV';
         sug.addEventListener('click', function () {
           const ppl = (data()[f.suggestFrom] || []);
+          data()[f.key + '__manual'] = false;
           let added = 0, unknown = [];
           ppl.forEach(function (p) {
             const so = soFromUnit(p.don_vi);
@@ -706,7 +737,11 @@
     const pages = $('#pages');
     try {
       if (t.custom) pages.innerHTML = customPreviewHTML(t);
-      else pages.innerHTML = M.toHTML(buildDoc(), { clean: st.clean });
+      else {
+        const r = window.PAGINATE.render(buildDoc(), st.clean, M);
+        st.fit = r.level;
+        pages.innerHTML = r.html;
+      }
     } catch (e) {
       console.error(e);
       pages.innerHTML = '<div class="page"><p style="color:#b00020">Lỗi dựng văn bản: ' + U.esc(e.message) + '</p></div>';
@@ -764,7 +799,7 @@
       const d = filled(t, data());
       let blob;
       if (t.custom) blob = await customExport(t, d);
-      else blob = await M.toDocx(Object.assign(buildDoc(), { fileTitle: t.title }), { clean: st.clean });
+      else { const doc = buildDoc(); blob = await M.toDocx(Object.assign(doc, { fileTitle: t.title }), { clean: st.clean, fit: window.PAGINATE.render(doc, st.clean, M).level }); }
       const day = U.parseISO(d.ngay_vb) ? U.fmtShort(d.ngay_vb).replace(/\//g, '-') : U.fmtShort(U.todayISO()).replace(/\//g, '-');
       const base = t.fileName ? t.fileName(d) : t.title;
       const name = safeName(t.code + ' - ' + base + ' - ' + day) + (st.clean ? '' : ' (ban huong dan)') + '.docx';
@@ -794,7 +829,7 @@
     const t = tpl();
     if (!(await preflight('in'))) return;
     const root = $('#print-root');
-    root.innerHTML = t.custom ? customPreviewHTML(t) : M.toHTML(buildDoc(), { clean: st.clean });
+    root.innerHTML = t.custom ? customPreviewHTML(t) : window.PAGINATE.render(buildDoc(), st.clean, M).html;
     setTimeout(function () { window.print(); }, 50);
   }
 
@@ -1519,7 +1554,9 @@
     if (!window.docx) toast('Không tải được thư viện xuất Word. Kiểm tra thư mục vendor/.', true);
   }
   // Cho phép kiểm thử tự động
-  window.QLHL_APP = { afterImport: function () { persistWork(); renderForm(); schedulePreview(); }, st: st, getTpl: getTpl, dialog: dialog, toast: toast, ensureDefaults: ensureDefaults, safeName: safeName, addHistory: addHistory, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
+  // Phông chữ tải xong thì chia trang lại cho chính xác
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { schedulePreview(); });
+  window.QLHL_APP = { afterImport: function () { autoRecipients(tpl(), data(), null); persistWork(); renderForm(); schedulePreview(); }, st: st, getTpl: getTpl, dialog: dialog, toast: toast, ensureDefaults: ensureDefaults, safeName: safeName, addHistory: addHistory, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
   void H;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
