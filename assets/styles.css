@@ -260,7 +260,7 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .doc .d-rule.m { width: 61%; }
 .doc .d-rule.t { width: 25%; margin-top: 6pt; }
 .doc .d-num { font-size: 13pt; margin-top: 4pt; }
-.doc .d-vv { font-size: 12pt; margin-top: 2pt; }
+.doc .d-vv { font-size: 13pt; margin-top: 2pt; }
 .doc .d-date { font-size: 13pt; font-style: italic; margin-top: 4pt; }
 .doc .d-title { text-align: center; margin: 18pt 0 22pt; }
 .doc .d-title .m { font-weight: 700; font-size: 14pt; }

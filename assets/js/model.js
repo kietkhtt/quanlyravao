@@ -11,6 +11,7 @@
   const BODY_PT = 14;
   // Chiều cao 1 dòng đơn của Times New Roman = 1,149 × cỡ chữ (Word, LibreOffice và trình duyệt dùng cùng số đo này)
   const LHF = 1.149;
+  const KG_BEFORE = 18, KG_AFTER = 15; // khoảng cách trên, dưới dòng "Kính gửi" (pt)
   function lhPt(size, line) { return (size || BODY_PT) * LHF * (line || 276) / 240; }
   // Mức co giãn để văn bản vừa trang (0 = chuẩn; 1, 2 = giảm nhẹ khoảng cách đoạn, giãn dòng; vẫn trong giới hạn NĐ 30)
   const FIT = [{ af: 1, line: 276 }, { af: 0.67, line: 264 }, { af: 0.5, line: 252 }];
@@ -209,7 +210,7 @@
     const d = Object.assign({}, doc);
     if (doc.header) {
       const h = Object.assign({}, doc.header);
-      if (h.vv) h.vv = applyBreaks(h.vv, 4250 / 20 - 6, 12, false, false, clean);
+      if (h.vv) h.vv = applyBreaks(h.vv, 4250 / 20 - 6, 13, false, false, clean);
       if (h.date) h.date = applyBreaks(h.date, 5250 / 20 - 6, 13, false, true, clean);
       d.header = h;
     }
@@ -342,7 +343,7 @@
           break;
         case 'kinhgui':
           {
-            const af = b.af || 1, kst = 'margin:' + (6 * af) + 'pt 0 ' + (12 * af) + 'pt;line-height:' + lhPt(14, b.line).toFixed(2) + 'pt';
+            const af = Math.max(0.8, b.af || 1), kst = 'margin:' + (KG_BEFORE * af) + 'pt 0 ' + (KG_AFTER * af) + 'pt;line-height:' + lhPt(14, b.line).toFixed(2) + 'pt';
             if (b.items.length <= 1) {
               cur.push('<p class="d-kg one" style="' + kst + '">Kính gửi: ' + runsHTML(b.items[0] || [M.F('', '……………')], clean) + '</p>');
             } else {
@@ -510,7 +511,7 @@
       if (h.number || h.vv || h.date) {
         const l2 = [];
         if (h.number) l2.push(cpara(h.number, { size: 13, before: 4 }));
-        if (h.vv) l2.push(cpara(h.vv, { size: 12, before: 2 }));
+        if (h.vv) l2.push(cpara(h.vv, { size: 13, before: 2 }));
         const r2 = h.date ? [cpara(h.date, { size: 13, i: true, before: 4 })] : [];
         rows.push(new D.TableRow({ children: [cell(l2, LW, { margins: Z }), cell(r2, RW, { margins: Z })] }));
       }
@@ -538,13 +539,13 @@
           break;
         case 'kinhgui':
           {
-            const af = b.af || 1;
+            const af = Math.max(0.8, b.af || 1);
             if (b.items.length <= 1) {
-              push(para(['Kính gửi: '].concat(b.items[0] || [M.F('', '……………')]), { align: 'center', indent: false, before: 6 * af, after: 12 * af, line: b.line }));
+              push(para(['Kính gửi: '].concat(b.items[0] || [M.F('', '……………')]), { align: 'center', indent: false, before: KG_BEFORE * af, after: KG_AFTER * af, line: b.line }));
             } else {
-              push(para(['Kính gửi:'], { align: 'left', indent: false, indentLeft: 1134, before: 6 * af, after: 0, keepNext: true, line: b.line }));
+              push(para(['Kính gửi:'], { align: 'left', indent: false, indentLeft: 1134, before: KG_BEFORE * af, after: 0, keepNext: true, line: b.line }));
               b.items.forEach(function (it, i) {
-                push(para(it, { align: 'left', indent: false, indentLeft: 2268, after: i === b.items.length - 1 ? 12 * af : 0, line: b.line }));
+                push(para(it, { align: 'left', indent: false, indentLeft: 2268, after: i === b.items.length - 1 ? KG_AFTER * af : 0, line: b.line }));
               });
             }
           }

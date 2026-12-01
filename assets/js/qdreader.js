@@ -9,6 +9,21 @@
   const BASE = (function () { const a = document.createElement('a'); a.href = 'vendor/'; return a.href; })();
 
   let pdfjsP = null;
+  // Vẽ trang giống khi mở bằng ứng dụng đọc PDF: hiện cả ô nhập liệu, ô ký số (chế độ in, kèm giá trị biểu mẫu)
+  async function renderPage(page, scale) {
+    const pdfjs = await loadPdfjs();
+    const vp = page.getViewport({ scale: scale });
+    const c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const AM = pdfjs.AnnotationMode || {};
+    try {
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, canvas: c, intent: 'print', annotationMode: AM.ENABLE_STORAGE != null ? AM.ENABLE_STORAGE : 3 }).promise;
+    } catch (e) {
+      await page.render({ canvasContext: c.getContext('2d'), viewport: vp, canvas: c }).promise;
+    }
+    return { canvas: c, vp: vp };
+  }
+
   function loadPdfjs() {
     if (!pdfjsP) {
       pdfjsP = import(BASE + 'pdfjs/pdf.min.mjs').then(function (m) {
@@ -177,17 +192,24 @@
 
   // Đọc chữ trong các ô ký số / ô nhập trên trang (số, ngày văn bản được chèn khi ký số)
   async function sigFieldItems(page, progress) {
-    const ann = await page.getAnnotations();
-    const sigs = ann.filter(function (a) { return a.subtype === 'Widget' && a.rect && (a.fieldType === 'Sig' || !a.fieldValue) && (a.rect[2] - a.rect[0]) < 200 && (a.rect[3] - a.rect[1]) < 60; });
-    if (!sigs.length) return [];
+    const ann = await page.getAnnotations({ intent: 'print' }).catch(function () { return page.getAnnotations(); });
+    const small = function (a) { return a.rect && (a.rect[2] - a.rect[0]) < 220 && (a.rect[3] - a.rect[1]) < 60; };
+    const out = [];
+    const item = function (a, str) { out.push({ str: String(str).trim(), transform: [1, 0, 0, 1, a.rect[0], (a.rect[1] + a.rect[3]) / 2 - 4], width: a.rect[2] - a.rect[0] }); };
+    const sigs = [];
+    ann.forEach(function (a) {
+      if (!small(a)) return;
+      const v = Array.isArray(a.fieldValue) ? a.fieldValue.join(' ') : a.fieldValue;
+      if (a.subtype === 'Widget' && typeof v === 'string' && v.trim() && a.fieldType !== 'Sig') { item(a, v); return; }
+      const txt = (a.contentsObj && a.contentsObj.str) || (Array.isArray(a.textContent) ? a.textContent.join(' ') : '');
+      if (a.subtype === 'FreeText' && txt && txt.trim()) { item(a, txt); return; }
+      if (a.subtype === 'Widget' && (a.fieldType === 'Sig' || !v)) sigs.push(a);
+    });
+    if (!sigs.length) return out;
     progress('Đang đọc số, ngày trong ô ký số…');
-    const vp = page.getViewport({ scale: 4 });
-    const c = document.createElement('canvas');
-    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-    await page.render({ canvasContext: c.getContext('2d'), viewport: vp, canvas: c }).promise;
+    const rp = await renderPage(page, 4), vp = rp.vp, c = rp.canvas;
     const T = await loadTesseract();
     const worker = await T.createWorker('vie', 1, { workerPath: BASE + 'tesseract/worker.min.js', corePath: BASE + 'tesseract/core', langPath: BASE + 'tesseract/lang', gzip: true });
-    const out = [];
     try {
       await worker.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
       for (const a of sigs) {
@@ -224,11 +246,7 @@
       let text = '', thumb = '';
       try {
         const p1 = await doc.getPage(1);
-        const vp1 = p1.getViewport({ scale: 1.6 });
-        const c1 = document.createElement('canvas');
-        c1.width = Math.round(vp1.width); c1.height = Math.round(vp1.height);
-        await p1.render({ canvasContext: c1.getContext('2d'), viewport: vp1, canvas: c1 }).promise;
-        thumb = cropTop(c1, 0.3);
+        thumb = cropTop((await renderPage(p1, 1.6)).canvas, 0.3);
       } catch (e) { thumb = ''; }
       for (let i = 1; i <= n; i++) {
         const page = await doc.getPage(i);
@@ -280,9 +298,10 @@
     const out = { people: [] };
     let m = flat.match(/Số\s*[:.]?\s*(\d{1,5})\s*\/\s*Q[ĐD]\s*[-–]\s*TDTT/);  // chỉ lấy ở dòng “Số …” đầu văn bản; không lấy số QĐ trong phần căn cứ
     if (m) out.so_qd = m[1];
-    m = flat.match(/(?:Hà Nội|Thành phố [^,]{2,20}|TP\.?\s*[^,]{2,20}|Tp\.?\s*[^,]{2,20})\s*,\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i) || flat.slice(0, 400).match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(20\d\d)/i);
+    const head = flat.slice(0, Math.max(120, flat.search(/Căn cứ|QUYẾT ĐỊNH|Về việc/) > 0 ? flat.search(/Căn cứ|QUYẾT ĐỊNH|Về việc/) : 400));
+    m = head.match(/(?:Hà Nội|Thành phố [^,]{2,20}|TP\.?\s*[^,]{2,20}|Tp\.?\s*[^,]{2,20})\s*,\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i) || head.match(/,\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(20\d\d)/i);
     if (m) out.ngay_qd = iso(m[1], m[2], m[3]);
-    m = flat.match(/tập huấn\s+(?:các\s+)?đội tuyển\s+(.{2,50}?)\s+quốc gia/i);
+    m = flat.match(/tập huấn\s+(?:đợt\s+\d+\s+)?(?:các\s+)?đội tuyển\s+(.{2,50}?)\s+quốc gia/i);
     if (m) {
       out.doi_tuyen = m[1].replace(/^trẻ\s+/i, '').replace(/\s+trẻ$/i, '').trim();
       out.tre = /trẻ/i.test(m[1]);
@@ -515,7 +534,6 @@
           if (keys.indexOf('don_vi') >= 0) o.don_vi = p[2] || '';
           if (keys.indexOf('chuc_danh') >= 0) o.chuc_danh = p[3] || '';
           if (keys.indexOf('vai_tro') >= 0) o.vai_tro = /hlv|huấn/i.test(p[3] || '') ? 'HLV' : 'VĐV';
-          if (keys.indexOf('doi') >= 0) o.doi = 'Đội tuyển';
           return o;
         });
       if (rows.length && (over || !(d[cfg.people] || []).length)) { d[cfg.people] = rows; n++; }

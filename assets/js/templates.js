@@ -250,9 +250,8 @@
       { key: 'noi_dung_ve', label: 'Nội dung (ghi tiếp sau “… về địa phương”)', type: 'textarea', rows: 2, required: true, placeholder: 'VD: để tiếp tục hoàn thành chương trình đại học chính quy và tập luyện tại địa phương', showIf: function (d) { return d.ly_do === 'khac'; } },
       { group: 'Danh sách được về địa phương' },
       { key: 'ds', label: 'HLV, VĐV', type: 'people', required: true, columns: [
-        { key: 'vai_tro', label: 'Vai trò', type: 'select', options: ['VĐV', 'HLV'], w: 18 },
-        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 50 },
-        { key: 'doi', label: 'Thuộc đội', type: 'select', options: ['Đội tuyển', 'Đội tuyển trẻ'], w: 32 }
+        { key: 'vai_tro', label: 'Vai trò', type: 'select', options: ['VĐV', 'HLV'], w: 22 },
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 78 }
       ] },
       { key: 'tu_ngay', label: 'Từ ngày', type: 'date', required: true, half: true },
       { key: 'den_ngay', label: 'Đến ngày', type: 'date', required: true, half: true },
@@ -275,17 +274,15 @@
         M.kinhGui([[F(d.kinh_gui)]]),
         P(['Trung tâm Huấn luyện thể thao quốc gia nhận được Công văn số ', F(d.so_cv_den, '…/…'), ' ', FD(d.ngay_cv_den), ' của ', F(d.don_vi_gui), ' về việc xin phép cho ' + who + ' đang tập huấn đội tuyển ', team(d), ' quốc gia'].concat(purpose).concat(['. Trung tâm Huấn luyện thể thao quốc gia đồng ý giải quyết cho ' + cac + who + ' có tên sau được trở về địa phương' + (list.length > 1 ? ' gồm' : '') + ':']))
       ];
-      // Trình bày như mẫu chuẩn: nhãn – họ tên – thuộc đội, căn thẳng cột, không gạch đầu dòng, không chấm phẩy
-      const defDoi = /trẻ/i.test(d.doi_tuyen || '') ? 'Đội tuyển trẻ' : 'Đội tuyển';
+      // Trình bày như mẫu chuẩn: nhãn – họ tên, căn thẳng cột, không gạch đầu dòng, không chấm phẩy
       const rows = [];
       [['Huấn luyện viên:', h], ['Vận động viên:', v]].forEach(function (g) {
         g[1].forEach(function (p, k) {
-          const doi = p.doi == null ? defDoi : p.doi;
-          rows.push([[''], [k === 0 ? g[0] : ''], [p.ho_ten ? p.ho_ten : F('', '……………')], [doi]]);
+          rows.push([[''], [k === 0 ? g[0] : ''], [p.ho_ten ? p.ho_ten : F('', '……………')]]);
         });
       });
-      if (!rows.length) rows.push([[''], ['Vận động viên:'], [F('', '………………………')], ['']]);
-      blocks.push(M.grid({ widths: [8, 25, 40, 27], rows: rows }));
+      if (!rows.length) rows.push([[''], ['Vận động viên:'], [F('', '………………………')]]);
+      blocks.push(M.grid({ widths: [8, 25, 67], rows: rows }));
       blocks.push(
         P(['Thời gian: '].concat(range(d)), { align: 'left', indent: true }),
         P(['Trong thời gian ' + cac + who + ' trở về địa phương, ', F(d.don_vi_quan_ly), ' chịu trách nhiệm quản lý toàn diện, đồng thời chi trả các chế độ cho ' + cac + who + ' có tên nêu trên.']),
