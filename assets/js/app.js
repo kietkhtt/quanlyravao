@@ -1007,17 +1007,45 @@
       return (cur === 'Tất cả nhóm' || t.category === cur) && (!q || U.fold(t.code + ' ' + t.title + ' ' + t.description).indexOf(q) >= 0);
     });
     $('#cnt-forms').textContent = allTemplates().length;
-    $('#forms-grid').innerHTML = list.length ? list.map(function (t) {
-      return '<article class="card"><div class="top"><span class="code">' + U.esc(t.code) + '</span><span class="badge' + (t.custom ? ' custom' : '') + '">' + U.esc(t.custom ? 'Tự thêm' : t.category) + '</span></div>' +
-        '<h3>' + U.esc(t.title) + '</h3><p>' + U.esc(t.description || '') + '</p>' +
-        (t.approver ? '<p><b>Duyệt/ký:</b> ' + U.esc(t.approver) + '</p>' : '') +
-        (t.custom ? '<p><b>Trường:</b> ' + (t.placeholders.length ? U.esc(t.placeholders.join(', ')) : 'chưa có') + '</p>' : '') +
-        '<div class="row"><button class="btn sm primary" data-use="' + U.esc(t.id) + '">Soạn ngay</button>' +
+    const grid = $('#forms-grid');
+    grid.className = 'form-groups';
+    if (!list.length) { grid.innerHTML = '<div class="empty">Không có biểu mẫu phù hợp.</div>'; return; }
+    // Nhóm theo nghiệp vụ, thứ tự cố định; trong nhóm sắp theo mã
+    const ORDER = ['Nghỉ phép', 'Tờ trình', 'Công văn', 'Báo cáo', 'Biên bản', 'Hợp đồng lao động', 'Công trình, thiết bị'];
+    const groups = {};
+    list.forEach(function (t) { const g = t.custom ? 'Biểu mẫu Word tự thêm' : (t.category || 'Khác'); (groups[g] = groups[g] || []).push(t); });
+    const names = Object.keys(groups).sort(function (x, y) {
+      const ix = ORDER.indexOf(x), iy = ORDER.indexOf(y);
+      return (ix < 0 ? 99 : ix) - (iy < 0 ? 99 : iy) || x.localeCompare(y, 'vi');
+    });
+    const collapsed = U.store.get('formsCollapsed', {});
+    function actions(t) {
+      return '<button class="btn sm primary" data-use="' + U.esc(t.id) + '">Soạn</button>' +
         (t.custom
-          ? '<button class="btn sm" data-cdl="' + U.esc(t.id) + '">Tải file gốc</button><button class="btn sm" data-crep="' + U.esc(t.id) + '">Thay file</button><button class="btn sm" data-cedit="' + U.esc(t.id) + '">Sửa</button><button class="btn sm danger" data-cdel="' + U.esc(t.id) + '">Xoá</button>'
-          : (t.original ? '<button class="btn sm" data-orig="' + U.esc(t.id) + '" title="File Word gốc của mẫu (giữ nguyên định dạng)">Tải file Word gốc</button>' : '<button class="btn sm" data-guide="' + U.esc(t.id) + '" title="File Word trắng kèm mã BM, số chỉ dẫn và trang Lưu ý">Tải mẫu trắng</button>')) +
-        '</div></article>';
-    }).join('') : '<div class="empty">Không có biểu mẫu phù hợp.</div>';
+          ? '<button class="btn sm" data-cdl="' + U.esc(t.id) + '">File gốc</button><button class="btn sm" data-crep="' + U.esc(t.id) + '">Thay file</button><button class="btn sm" data-cedit="' + U.esc(t.id) + '">Sửa</button><button class="btn sm danger" data-cdel="' + U.esc(t.id) + '">Xoá</button>'
+          : (t.original ? '<button class="btn sm" data-orig="' + U.esc(t.id) + '" title="File Word gốc của mẫu (giữ nguyên định dạng)">File Word gốc</button>'
+            : '<button class="btn sm" data-guide="' + U.esc(t.id) + '" title="File Word trắng kèm mã mẫu, số chỉ dẫn và trang Lưu ý">Mẫu trắng</button>'));
+    }
+    grid.innerHTML = names.map(function (g) {
+      const items = groups[g].slice().sort(function (x, y) { return String(x.code).localeCompare(String(y.code), 'vi', { numeric: true }); });
+      const open = q || !collapsed[g];
+      return '<details class="fgroup-box" data-group="' + U.esc(g) + '"' + (open ? ' open' : '') + '><summary><span class="gname">' + U.esc(g) + '</span><span class="pill2">' + items.length + '</span></summary>' +
+        '<div class="tbl-wrap"><table class="list forms-list"><thead><tr><th>STT</th><th>Mã</th><th>Tên biểu mẫu</th><th>Duyệt/ký</th><th class="acts">Thao tác</th></tr></thead><tbody>' +
+        items.map(function (t, i) {
+          return '<tr><td class="n">' + (i + 1) + '</td><td class="code"><b>' + U.esc(t.code) + '</b></td>' +
+            '<td><div class="t">' + U.esc(t.title) + '</div><div class="muted desc">' + U.esc(t.description || '') +
+            (t.custom ? ' — Trường: ' + (t.placeholders.length ? U.esc(t.placeholders.join(', ')) : 'chưa có') : '') + '</div></td>' +
+            '<td class="appr">' + U.esc(t.approver || '') + '</td><td class="acts">' + actions(t) + '</td></tr>';
+        }).join('') + '</tbody></table></div></details>';
+    }).join('');
+    $$('#forms-grid details').forEach(function (el) {
+      el.addEventListener('toggle', function () {
+        if (q) return;
+        const c = U.store.get('formsCollapsed', {});
+        c[el.dataset.group] = !el.open;
+        U.store.set('formsCollapsed', c);
+      });
+    });
   }
 
   async function downloadBlank(id) {

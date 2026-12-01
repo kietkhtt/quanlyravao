@@ -317,3 +317,28 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 #view-forms { position: relative; min-height: 60vh; border-radius: 12px; }
 #view-forms.dropping { outline: 3px dashed var(--brand-2); outline-offset: 6px; background: var(--brand-soft); }
 @media (max-width: 640px) { .hotline.mail { font-size: 12px; } }
+
+/* Danh mục biểu mẫu dạng danh sách theo nhóm */
+.form-groups { display: grid; gap: 12px; }
+.fgroup-box > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 8px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); font-weight: 700; font-size: 15px; color: var(--brand-2); }
+.fgroup-box > summary::-webkit-details-marker { display: none; }
+.fgroup-box > summary::before { content: "\25B8"; color: var(--muted); display: inline-block; }
+.fgroup-box[open] > summary::before { content: "\25BE"; }
+.fgroup-box[open] > summary { border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-bottom-color: transparent; }
+.fgroup-box .tbl-wrap { border-top-left-radius: 0; border-top-right-radius: 0; margin-bottom: 0; }
+.pill2 { font-size: 12px; font-weight: 700; background: var(--brand-soft); color: var(--brand-2); border-radius: 10px; padding: 1px 8px; }
+.forms-list td.code { white-space: nowrap; color: var(--brand-2); width: 80px; }
+.forms-list td .t { font-weight: 600; }
+.forms-list td .desc { font-size: 12.5px; margin-top: 2px; }
+.forms-list td.appr { width: 170px; font-size: 13px; }
+.forms-list td.acts { width: 1%; }
+.forms-list td.acts .btn { margin: 2px 0 2px 4px; }
+@media (max-width: 760px) {
+  .forms-list thead { display: none; }
+  .forms-list tr { display: grid; grid-template-columns: 40px 1fr; gap: 2px 8px; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+  table.list.forms-list td { border: 0; padding: 2px 6px; }
+  .forms-list td.n { grid-row: span 4; }
+  .forms-list td.code, .forms-list td.appr, .forms-list td.acts { width: auto; grid-column: 2; }
+  .forms-list td.acts { text-align: left; white-space: normal; }
+  .forms-list td.acts .btn { margin: 2px 4px 2px 0; }
+}
