@@ -206,6 +206,13 @@
     return out;
   }
 
+  function cropTop(canvas, frac) {
+    const h = Math.round(canvas.height * frac);
+    const c = document.createElement('canvas'); c.width = canvas.width; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, h); x.drawImage(canvas, 0, 0);
+    return c.toDataURL('image/jpeg', 0.85);
+  }
+
   async function readFile(file, progress) {
     progress = progress || function () {};
     const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
@@ -214,7 +221,15 @@
       const pdfjs = await loadPdfjs();
       const doc = await pdfjs.getDocument({ data: new Uint8Array(await U.readFileAsArrayBuffer(file)) }).promise;
       const n = Math.min(doc.numPages, 8);
-      let text = '';
+      let text = '', thumb = '';
+      try {
+        const p1 = await doc.getPage(1);
+        const vp1 = p1.getViewport({ scale: 1.6 });
+        const c1 = document.createElement('canvas');
+        c1.width = Math.round(vp1.width); c1.height = Math.round(vp1.height);
+        await p1.render({ canvasContext: c1.getContext('2d'), viewport: vp1, canvas: c1 }).promise;
+        thumb = cropTop(c1, 0.3);
+      } catch (e) { thumb = ''; }
       for (let i = 1; i <= n; i++) {
         const page = await doc.getPage(i);
         const tc = await page.getTextContent();
@@ -222,7 +237,7 @@
         try { items = items.concat(await sigFieldItems(page, progress)); } catch (e) { console.warn('Không đọc được ô ký số:', e); }
         text += itemsToLines(items) + '\n';
       }
-      if (text.replace(/\s/g, '').length > 80) return { text: text, method: 'PDF có sẵn chữ' };
+      if (text.replace(/\s/g, '').length > 80) return { text: text, method: 'PDF có sẵn chữ', thumb: thumb };
       // PDF scan: vẽ từng trang thành ảnh rồi OCR
       const imgs = [];
       for (let i = 1; i <= n; i++) {
@@ -234,10 +249,12 @@
         await page.render({ canvasContext: c.getContext('2d'), viewport: vp, canvas: c }).promise;
         imgs.push(c);
       }
-      return { text: await ocr(imgs, progress), method: 'PDF bản scan (nhận dạng chữ)' };
+      return { text: await ocr(imgs, progress), method: 'PDF bản scan (nhận dạng chữ)', thumb: thumb || (imgs[0] ? cropTop(imgs[0], 0.3) : '') };
     }
     if (/^image\//.test(file.type) || /\.(png|jpe?g|webp|bmp)$/i.test(file.name)) {
-      return { text: await ocr([file], progress), method: 'Ảnh (nhận dạng chữ)' };
+      let thumb = '';
+      try { const bmp = await createImageBitmap(file); const c = document.createElement('canvas'); const sc = Math.min(1, 1000 / bmp.width); c.width = bmp.width * sc; c.height = bmp.height * sc; c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height); thumb = cropTop(c, 0.35); } catch (e) { thumb = ''; }
+      return { text: await ocr([file], progress), method: 'Ảnh (nhận dạng chữ)', thumb: thumb };
     }
     throw new Error('Chỉ nhận file PDF hoặc ảnh (JPG, PNG).');
   }
@@ -311,14 +328,130 @@
     return out;
   }
 
+  /* ---------- Công văn đề nghị của địa phương (mẫu M05) ---------- */
+  function titleCase(w) { return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(); }
+  function orgFromHeader(lines) {
+    // Dòng chữ in hoa phía trên "Số": cơ quan chủ quản + đơn vị ban hành
+    const RIGHT = /CỘNG HO[ÀA] X[ÃA] HỘI CHỦ NGHĨA VIỆT NAM|Độc lập\s*-\s*Tự do\s*-\s*Hạnh phúc/gi;
+    const up = [];
+    for (const l of lines.slice(0, 10)) {
+      if (/^\s*Số\b/.test(l)) break;
+      const t = l.replace(RIGHT, ' ').replace(/\s+/g, ' ').trim();
+      if (t && t === t.toUpperCase() && /[A-ZĐ]/.test(t)) up.push(t);
+    }
+    if (!up.length) return '';
+    const loc = (up.join(' ').match(/(THÀNH PHỐ|TỈNH)\s+([A-ZÀ-ỸĐ\s]+?)(?=\s*(TRUNG TÂM|$|SỞ|BAN|CÂU LẠC BỘ))/) || []);
+    const idx = up.findIndex(function (x) { return /^(TRUNG TÂM|CÂU LẠC BỘ|TRƯỜNG)/.test(x); });
+    if (idx < 0) return '';
+    const unit = up.slice(idx).join(' ').replace(/\s+/g, ' ').trim();
+    let name = unit.charAt(0) + unit.slice(1).toLowerCase();
+    if (loc[2] && U.fold(name).indexOf(U.fold(loc[2])) < 0) name += ' ' + loc[1].toLowerCase() + ' ' + loc[2].trim().split(/\s+/).map(titleCase).join(' ');
+    return name;
+  }
+  function sportFrom(flat) {
+    const list = ((window.QLHL_DATA || {}).doiTuyen || []).slice().sort(function (a, b) { return b.length - a.length; });
+    const f = U.fold(flat);
+    let best = null;
+    list.forEach(function (name) {
+      const k = U.fold(name);
+      let i = f.indexOf(k);
+      while (i >= 0) {
+        const before = f.slice(Math.max(0, i - 16), i);
+        const score = /(mon|doi tuyen|doi)\s*$/.test(before) ? 0 : 1;
+        if (!best || score < best.score || (score === best.score && i < best.i)) best = { name: name, i: i, score: score };
+        i = f.indexOf(k, i + k.length);
+      }
+    });
+    return best ? best.name : '';
+  }
+  function namesAfterRoles(flat) {
+    const out = [];
+    const re = /(vận động viên|huấn luyện viên|VĐV|HLV)\s*:?\s*/gi;
+    let m;
+    while ((m = re.exec(flat))) {
+      const role = /huấn|hlv/i.test(m[1]) ? 'HLV' : 'VĐV';
+      let rest = flat.slice(m.index + m[0].length, m.index + m[0].length + 300);
+      for (let guard = 0; guard < 20; guard++) {
+        const words = rest.split(/\s+/);
+        const name = [];
+        let i = 0;
+        while (i < words.length && name.length < 6) {
+          const w = words[i].replace(/[,;.:)]+$/, '');
+          if (!isNameWord(w)) break;
+          name.push(w);
+          if (w !== words[i]) { i++; break; }
+          i++;
+        }
+        if (name.length < 2 || /^(Trung|Sở|Ban|Đội|Liên|Câu|Phòng|Thành|Tỉnh|Cục|Bộ)$/.test(name[0])) break;
+        if (!out.some(function (p) { return p.ho_ten === name.join(' '); })) out.push({ ho_ten: name.join(' '), nam_sinh: '', don_vi: '', chuc_danh: role });
+        rest = words.slice(i).join(' ');
+        const sep = rest.match(/^\s*(,|và|;)\s*/i);
+        if (!sep) break;
+        rest = rest.slice(sep[0].length);
+      }
+    }
+    return out;
+  }
+  // Sửa dấu tiếng Việt bị nhận dạng sai trong tên cơ quan (VD "Huân luyện", "thê thao", "thành phô")
+  let DICT = null;
+  function fixWords(str) {
+    if (!str) return str;
+    if (!DICT) {
+      DICT = {};
+      const D = window.QLHL_DATA || {};
+      const src = [].concat(D.trungTamTDTT || [], (D.tinhThanh || []).map(function (t) { return t.ten + ' ' + t.so; }), D.doiTuyen || [],
+        ['Trung tâm Huấn luyện và Thi đấu thể thao Thể dục thành phố tỉnh Sở Văn hóa Du lịch Câu lạc bộ Trường Đại học Liên đoàn Quân đội Công an nhân dân']).join(' ');
+      src.split(/[\s,()]+/).forEach(function (w) { if (!w) return; const k = U.fold(w.toLowerCase()); if (!DICT[k]) DICT[k] = w.toLowerCase(); });
+    }
+    return str.split(' ').map(function (w) {
+      const k = U.fold(w.toLowerCase()), r = DICT[k];
+      if (!r || r === w.toLowerCase()) return w;
+      return w.charAt(0) === w.charAt(0).toUpperCase() && w.charAt(0) !== w.charAt(0).toLowerCase() ? r.charAt(0).toUpperCase() + r.slice(1) : r;
+    }).join(' ');
+  }
+  function parseCV(raw) {
+    const text = String(raw || '').normalize('NFC').replace(/\r/g, '').replace(/[ \t]+/g, ' ');
+    const flat = text.replace(/\s*\|\s*/g, ' ').replace(/\s*\n\s*/g, ' ');
+    const base = parse(raw);
+    const out = { people: [] };
+    let m = flat.match(/Số\s*[:.]?\s*(\d{1,5}\s*\/\s*[A-ZĐ0-9][A-ZĐ0-9\-–.&]*)/);
+    if (m) out.so_cv_den = m[1].replace(/\s+/g, '');
+    // nhận dạng ảnh hay đọc nhầm số 1 thành I, l; số 0 thành O
+    const nd = function (x) { return String(x).replace(/[Il|]/g, '1').replace(/[Oo]/g, '0'); };
+    m = flat.slice(0, 700).match(/([A-ZĐ][^,|]{1,30}),\s*ngày\s*([0-9IlO|]{1,2})[.,]?\s*tháng\s*([0-9IlO|]{1,2})[.,]?\s*năm\s*(\d{4})/);
+    if (m) out.ngay_cv_den = iso(nd(m[2]), nd(m[3]), m[4]);
+    // Đơn vị đề nghị: câu "… kính đề nghị / trân trọng đề nghị" trong nội dung, nếu không có thì lấy ở phần đầu
+    const reOrg = /((?:Trung tâm|Sở|Câu lạc bộ|Trường|Liên đoàn|Ban)\s[^.;:]{5,140}?)\s+(?:kính|trân trọng|xin)\s+(?:đề nghị|đề xuất|báo cáo)/g;
+    let om, org = '';
+    while ((om = reOrg.exec(flat))) { if (!/quốc gia\s*$/i.test(om[1]) && !/Huấn luyện thể thao quốc gia/i.test(om[1])) org = om[1].replace(/^.*\b(Trung tâm|Sở|Câu lạc bộ|Trường|Liên đoàn)\b/, '$1'); }
+    out.kinh_gui = fixWords((org || orgFromHeader(text.split('\n'))).replace(/\s+/g, ' ').trim());
+    out.doi_tuyen = sportFrom(flat);
+    out.tu_ngay = base.tu_ngay || ''; out.den_ngay = base.den_ngay || '';
+    // Nội dung xin về: tham dự giải … hoặc nội dung khác (chỉ tìm trong phần nội dung, sau "Kính gửi")
+    const body = flat.slice(Math.max(0, flat.search(/Kính gửi/i)));
+    m = body.match(/(?:tham\s+(?:gia|dự)(?:\s+thi\s+đấu)?|thi\s+đấu(?:\s+tại)?)\s+((?:giải|Giải|Đại hội|đại hội)\s[^.;:]{4,160}?)(?=\s*[.;:,]|\s+(?:tại|từ ngày|cụ thể|thời gian)\b)/);
+    if (m) out.ten_giai = m[1].trim();
+    else {
+      m = body.match(/trở\s+về\s+địa\s+phương\s+((?:để\s+)?[a-zà-ỹđ][^.;:]{5,200}?)(?=\s*[.;:]|\s*,\s*cụ thể)/) || body.match(/về\s+địa\s+phương\s+(để\s+[^.;:]{5,200}?)(?=\s*[.;:]|\s*,\s*cụ thể)/);
+      if (m && !/^(cụ thể|gồm|như sau)/i.test(m[1])) out.noi_dung_ve = (/^(để|tham)/i.test(m[1]) ? '' : 'để ') + m[1].trim();
+    }
+    const ppl = base.people.length ? base.people : namesAfterRoles(flat);
+    out.people = ppl.map(function (p) { return Object.assign({}, p, { don_vi: p.don_vi || '' }); });
+    return out;
+  }
+
   /* ---------- Hộp thoại ---------- */
-  const LABELS = { so_qd: 'Số QĐ tập huấn (phần số)', ngay_qd: 'Ngày QĐ', doi_tuyen: 'Đội tuyển', tu_ngay: 'Tập huấn từ ngày', den_ngay: 'Đến ngày', dia_diem: 'Địa điểm' };
+  const LABELS = { so_qd: 'Số QĐ tập huấn (phần số)', ngay_qd: 'Ngày QĐ', doi_tuyen: 'Đội tuyển', tu_ngay: 'Tập huấn từ ngày', den_ngay: 'Đến ngày', dia_diem: 'Địa điểm',
+    kinh_gui: 'Đơn vị đề nghị (Kính gửi)', so_cv_den: 'Số công văn đến', ngay_cv_den: 'Ngày công văn đến', ten_giai: 'Tên giải (nếu xin về thi đấu)', noi_dung_ve: 'Nội dung xin về (nếu không phải giải)' };
+  const WIDE = { kinh_gui: 1, dia_diem: 1, ten_giai: 1, noi_dung_ve: 1 };
 
   async function open(A) {
     const t = A.getTpl(A.st.tplId);
     const cfg = t.qdImport;
-    const r = await A.dialog('<h3>Đọc thông tin từ Quyết định tập huấn</h3>' +
-      '<p class="muted">Chọn file <b>PDF</b> hoặc <b>ảnh chụp</b> Quyết định. File được đọc ngay trên máy này, không gửi lên mạng. Bản scan/ảnh cần nhận dạng chữ nên mất khoảng 20–60 giây.</p>' +
+    const isCV = cfg.mode === 'cv';
+    const docName = isCV ? 'công văn đề nghị của địa phương' : 'Quyết định';
+    const r = await A.dialog('<h3>Đọc thông tin từ ' + (isCV ? 'công văn đề nghị của địa phương' : 'Quyết định tập huấn') + '</h3>' +
+      '<p class="muted">Chọn file <b>PDF</b> hoặc <b>ảnh chụp</b> ' + docName + '. File được đọc ngay trên máy này, không gửi lên mạng. Bản scan/ảnh cần nhận dạng chữ nên mất khoảng 20–60 giây.</p>' +
       '<input type="file" id="qd-file" accept=".pdf,image/*">',
       [{ label: 'Huỷ', value: 'cancel' }, { label: 'Đọc file', value: 'ok', primary: true }]);
     if (r !== 'ok') return;
@@ -327,7 +460,7 @@
 
     // hộp thoại tiến trình (không có nút)
     const dlg = document.getElementById('dlg'), body = document.getElementById('dlg-body');
-    body.innerHTML = '<h3>Đang đọc Quyết định…</h3><p id="qd-prog" class="muted">Đang chuẩn bị…</p>';
+    body.innerHTML = '<h3>Đang đọc ' + docName + '…</h3><p id="qd-prog" class="muted">Đang chuẩn bị…</p>';
     dlg.showModal();
     let res;
     try {
@@ -337,19 +470,25 @@
     }
     dlg.close();
     await new Promise(function (r) { setTimeout(r, 60); });
-    const info = parse(res.text);
+    const info = isCV ? parseCV(res.text) : parse(res.text);
     const fields = cfg.fields;
     const found = fields.filter(function (k) { return info[k]; }).length;
     const peopleTxt = info.people.map(function (p) { return [p.ho_ten, p.nam_sinh, p.don_vi, p.chuc_danh].join(' | '); }).join('\n');
+    const keyMiss = isCV ? !info.so_cv_den || !info.ngay_cv_den : !info.so_qd || !info.ngay_qd;
+    const fileUrl = URL.createObjectURL(file);
+    setTimeout(function () { URL.revokeObjectURL(fileUrl); }, 30 * 60 * 1000);
     const html = '<h3>Kiểm tra thông tin đọc được</h3>' +
+      (res.thumb ? '<details' + (keyMiss ? ' open' : '') + ' style="margin-bottom:8px"><summary style="cursor:pointer">' + (keyMiss ? '<b style="color:var(--warn)">Chưa đọc được số/ngày văn bản — xem phần đầu văn bản bên dưới và nhập tay</b>' : 'Phần đầu văn bản (đối chiếu số, ngày)') + '</summary>' +
+        '<img src="' + res.thumb + '" alt="Phần đầu văn bản" style="width:100%;border:1px solid var(--line);border-radius:6px;margin-top:6px;background:#fff">' +
+        '<p style="margin:4px 0 0"><a href="' + fileUrl + '" target="_blank" rel="noopener">Mở file gốc trong thẻ mới</a></p></details>' : '') +
       '<p class="muted">Cách đọc: ' + U.esc(res.method) + '. Tìm thấy ' + found + '/' + fields.length + ' mục' + (cfg.people ? ', ' + info.people.length + ' người trong danh sách' : '') + '. <b>Kiểm tra, sửa nếu sai</b>; ô để trống sẽ không điền.</p>' +
       '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' + fields.map(function (k) {
         const isDate = /ngay|tu_ngay|den_ngay/.test(k);
-        return '<div' + (k === 'dia_diem' ? ' style="grid-column:1/-1"' : '') + '><label class="lbl" for="qd-' + k + '">' + U.esc(LABELS[k] || k) + '</label><input type="' + (isDate ? 'date' : 'text') + '" id="qd-' + k + '" value="' + U.esc(info[k] || '') + '"' + (info[k] ? '' : ' style="background:var(--warn-soft)" placeholder="Không tìm thấy — nhập tay"') + '></div>';
+        return '<div' + (WIDE[k] ? ' style="grid-column:1/-1"' : '') + '><label class="lbl" for="qd-' + k + '">' + U.esc(LABELS[k] || k) + '</label><input type="' + (isDate ? 'date' : 'text') + '" id="qd-' + k + '" value="' + U.esc(info[k] || '') + '"' + (info[k] ? '' : ' style="background:var(--warn-soft)" placeholder="Không tìm thấy — nhập tay"') + '></div>';
       }).join('') + '</div>' +
       (cfg.people ? '<label class="check" style="margin-top:4px"><input type="checkbox" id="qd-usepeople"' + (cfg.peopleDefault && info.people.length ? ' checked' : '') + '><span>Điền danh sách HLV, VĐV vào mẫu (mỗi dòng: Họ tên | Năm sinh | Đơn vị | Chức danh)</span></label>' +
         '<textarea id="qd-people" rows="7" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px">' + U.esc(peopleTxt) + '</textarea>' : '') +
-      '<label class="check"><input type="checkbox" id="qd-overwrite"><span>Ghi đè cả những ô đã nhập trước đó</span></label>' +
+      '<label class="check"><input type="checkbox" id="qd-overwrite"' + (isCV ? ' checked' : '') + '><span>Ghi đè cả những ô đã nhập trước đó</span></label>' +
       '<details><summary class="muted" style="cursor:pointer">Xem toàn bộ chữ đọc được</summary><textarea rows="8" readonly style="font-size:12px">' + U.esc(res.text) + '</textarea></details>';
     const r2 = await A.dialog(html, [{ label: 'Huỷ', value: 'cancel' }, { label: 'Điền vào mẫu', value: 'ok', primary: true }]);
     if (r2 !== 'ok') return;
@@ -360,6 +499,11 @@
       const v = (document.getElementById('qd-' + k) || {}).value;
       if (v && (over || !d[k] || (Array.isArray(d[k]) && !d[k].length))) { d[k] = v.trim(); n++; }
     });
+    if (isCV) {
+      const g = (document.getElementById('qd-ten_giai') || {}).value, nd = (document.getElementById('qd-noi_dung_ve') || {}).value;
+      if (nd && !g) d.ly_do = 'khac'; else if (g) d.ly_do = 'giai';
+      if (d.kinh_gui && (over || !d.don_vi_gui)) d.don_vi_gui = '';
+    }
     if (cfg.people && document.getElementById('qd-usepeople').checked) {
       const cols = (t.fields.find(function (f) { return f.key === cfg.people; }) || {}).columns || [];
       const keys = cols.map(function (c) { return c.key; });
@@ -371,14 +515,15 @@
           if (keys.indexOf('don_vi') >= 0) o.don_vi = p[2] || '';
           if (keys.indexOf('chuc_danh') >= 0) o.chuc_danh = p[3] || '';
           if (keys.indexOf('vai_tro') >= 0) o.vai_tro = /hlv|huấn/i.test(p[3] || '') ? 'HLV' : 'VĐV';
+          if (keys.indexOf('doi') >= 0) o.doi = 'Đội tuyển';
           return o;
         });
       if (rows.length && (over || !(d[cfg.people] || []).length)) { d[cfg.people] = rows; n++; }
       else if (rows.length) { d[cfg.people] = (d[cfg.people] || []).concat(rows); n++; }
     }
     A.afterImport();
-    A.toast(n ? 'Đã điền ' + n + ' mục từ Quyết định. Kiểm tra lại trước khi xuất.' : 'Không có mục nào được điền (các ô đã có dữ liệu — chọn “Ghi đè” nếu cần).', !n);
+    A.toast(n ? 'Đã điền ' + n + ' mục từ ' + docName + '. Kiểm tra lại trước khi xuất.' : 'Không có mục nào được điền (các ô đã có dữ liệu — chọn “Ghi đè” nếu cần).', !n);
   }
 
-  window.QLHL_QD = { open: open, readFile: readFile, parse: parse };
+  window.QLHL_QD = { open: open, readFile: readFile, parse: parse, parseCV: parseCV };
 })();

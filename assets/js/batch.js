@@ -149,6 +149,7 @@
       '<ol style="margin:0;padding-left:18px;display:grid;gap:4px"><li><button type="button" class="btn sm" id="b-tpl">Tải file Excel mẫu</button> rồi điền danh sách (mỗi người một dòng).</li>' +
       '<li>Chọn file đã điền (.xlsx):<input type="file" id="b-file" accept=".xlsx,.csv" style="margin-top:4px"></li>' +
       '<li>Thông tin chung (dùng khi ô tương ứng trong Excel để trống):</li></ol>' + commonHtml +
+      '<div><label class="lbl" for="b-soan">Người soạn văn bản (họ và tên) <b style="color:var(--danger,#b00020)">*</b></label><input type="text" id="b-soan" list="dl-soan" placeholder="VD: Phạm Ngọc Thắng" value="' + U.esc(cur.nguoi_soan || '') + '"></div>' +
       '<label class="mode" style="margin:0"><input type="checkbox" id="b-clean" checked><span><b>Bản chính thức</b> (không kèm mã mẫu và trang Lưu ý)</span></label>' +
       '<div id="b-preview" class="help"></div>',
       [{ label: 'Huỷ', value: 'cancel' }, { label: 'Kiểm tra & xuất', value: 'ok', primary: true }],
@@ -157,6 +158,8 @@
       });
     if (r !== 'ok') return;
     const file = document.getElementById('b-file').files[0];
+    const soan = (document.getElementById('b-soan').value || '').trim();
+    if (!soan) { A.toast('Bắt buộc nhập Người soạn văn bản.', true); return; }
     if (!file) { A.toast('Chưa chọn file Excel.', true); return; }
     const common = {};
     COMMON.forEach(function (k) { const el = document.getElementById('b-' + k); if (el && el.value) common[k] = el.value.trim(); });
@@ -168,6 +171,7 @@
     // Lập kế hoạch + kiểm tra
     const plan = recs.map(function (rec) {
       COMMON.forEach(function (k) { if (!rec[k] && common[k]) rec[k] = common[k]; });
+      rec.nguoi_soan = soan;
       const pick = pickTemplate(rec);
       const item = { rec: rec, id: pick.id, err: pick.err, warns: [] };
       if (pick.id) {
@@ -211,14 +215,15 @@
     const out = zip.generate({ type: 'blob', mimeType: 'application/zip' });
     const fname = 'Hop dong lao dong (' + n + ' file) - ' + U.fmtShort(U.todayISO()).replace(/\//g, '-') + '.zip';
     U.download(out, fname);
-    A.addHistory({ tplId: A.st.tplId, code: 'HĐ', title: 'Hợp đồng hàng loạt', file: fname, data: {} });
+    A.addHistory({ tplId: A.st.tplId, code: 'HĐ', title: 'Hợp đồng hàng loạt', file: fname, soan: soan, action: 'Hàng loạt', data: {} });
+    if (window.QLHL_LOGSTAT) window.QLHL_LOGSTAT({ m: 'HĐ', ti: 'Hợp đồng lao động (hàng loạt)', s: soan, d: '', a: 'loat', n: n });
     A.toast('Đã tạo ' + n + ' hợp đồng trong file ' + fname);
   };
 
   function buildData(rec) {
     const d = {};
     ['doi_tuyen', 'ho_ten', 'quoc_tich', 'dan_toc', 'trinh_do', 'van_bang', 'dia_chi_tt', 'noi_o', 'cccd', 'cccd_noi', 'dien_thoai', 'nguoi_dd', 'quan_he', 'so_qd', 'so_vb', 'muc_luong',
-      'ngay_sinh', 'cccd_ngay', 'ngay_qd', 'tu_ngay', 'den_ngay', 'ngay_vb'].forEach(function (k) { if (rec[k]) d[k] = rec[k]; });
+      'ngay_sinh', 'cccd_ngay', 'ngay_qd', 'tu_ngay', 'den_ngay', 'ngay_vb', 'nguoi_soan'].forEach(function (k) { if (rec[k]) d[k] = rec[k]; });
     // bỏ chữ "trẻ" nếu người dùng ghi kèm tên đội (mẫu đã tự thêm "trẻ")
     if (d.doi_tuyen) d.doi_tuyen = d.doi_tuyen.replace(/\s+trẻ$/i, '').trim();
     if (d.so_qd) d.so_qd = d.so_qd.replace(/\/QĐ-TDTTVN$/i, '');

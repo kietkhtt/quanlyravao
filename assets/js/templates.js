@@ -235,7 +235,7 @@
 
   /* ================= M05 — Phúc đáp địa phương ================= */
   T.push({
-    id: 'M05', code: 'M05', qdImport: { fields: ['doi_tuyen'], people: 'ds', peopleDefault: false }, category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
+    id: 'M05', code: 'M05', qdImport: { mode: 'cv', fields: ['kinh_gui', 'so_cv_den', 'ngay_cv_den', 'doi_tuyen', 'tu_ngay', 'den_ngay', 'ten_giai', 'noi_dung_ve'], people: 'ds', peopleDefault: true }, category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
     title: 'Công văn phúc đáp địa phương (đồng ý cho HLV, VĐV về địa phương)',
     description: 'Đồng ý giải quyết cho HLV, VĐV đang tập huấn về địa phương làm nhiệm vụ/tham dự giải theo công văn đề nghị của địa phương.',
     fields: [
@@ -245,7 +245,9 @@
       { key: 'ngay_cv_den', label: 'Ngày công văn đến', type: 'date', required: true, half: true },
       { key: 'don_vi_gui', label: 'Cơ quan ban hành công văn đến', type: 'so', placeholder: 'Để trống nếu trùng “Kính gửi”', auto: function (d) { return d.kinh_gui; } },
       fTeam,
-      { key: 'ten_giai', label: 'Tên giải / nhiệm vụ', type: 'text', required: true, placeholder: 'VD: Vô địch quốc gia năm 2026' },
+      { key: 'ly_do', label: 'Nội dung xin về địa phương', type: 'radio', default: 'giai', options: [{ value: 'giai', label: 'Tham dự giải' }, { value: 'khac', label: 'Nội dung khác (tự điền)' }] },
+      { key: 'ten_giai', label: 'Tên giải', type: 'text', required: true, placeholder: 'VD: Vô địch quốc gia năm 2026', showIf: function (d) { return d.ly_do !== 'khac'; } },
+      { key: 'noi_dung_ve', label: 'Nội dung (ghi tiếp sau “… về địa phương”)', type: 'textarea', rows: 2, required: true, placeholder: 'VD: để tiếp tục hoàn thành chương trình đại học chính quy và tập luyện tại địa phương', showIf: function (d) { return d.ly_do === 'khac'; } },
       { group: 'Danh sách được về địa phương' },
       { key: 'ds', label: 'HLV, VĐV', type: 'people', required: true, columns: [
         { key: 'vai_tro', label: 'Vai trò', type: 'select', options: ['VĐV', 'HLV'], w: 18 },
@@ -254,7 +256,7 @@
       ] },
       { key: 'tu_ngay', label: 'Từ ngày', type: 'date', required: true, half: true },
       { key: 'den_ngay', label: 'Đến ngày', type: 'date', required: true, half: true },
-      { key: 'don_vi_quan_ly', label: 'Đơn vị quản lý, chi trả chế độ khi về địa phương', type: 'unit', required: true, placeholder: 'VD: Trung tâm Huấn luyện và Thi đấu TDTT tỉnh Đồng Nai', auto: function (d) { return suggestCenter(d.kinh_gui); }, help: 'Tự gợi ý Trung tâm HL&TĐ TDTT cùng tỉnh với “Kính gửi”.' },
+      { key: 'don_vi_quan_ly', label: 'Đơn vị quản lý, chi trả chế độ khi về địa phương', type: 'unit', required: true, placeholder: 'VD: Trung tâm Huấn luyện và Thi đấu TDTT tỉnh Đồng Nai', auto: function (d) { return /^trung tâm/i.test(String(d.kinh_gui || '').trim()) ? String(d.kinh_gui).trim() : suggestCenter(d.kinh_gui); }, help: 'Tự gợi ý: chính đơn vị đề nghị (nếu là Trung tâm) hoặc Trung tâm HL&TĐ TDTT cùng tỉnh.' },
       { group: 'Ban hành' },
       fSo, fNgay()
     ],
@@ -263,9 +265,15 @@
     build: function (d, S) {
       const list = people(d);
       const h = list.filter(isHLV), v = list.filter(function (p) { return !isHLV(p); });
+      // Gọi đúng đối tượng: chỉ VĐV, chỉ HLV hay cả hai; 1 người thì không dùng "các"
+      const who = h.length && !v.length ? 'huấn luyện viên' : (v.length && !h.length ? 'vận động viên' : 'huấn luyện viên, vận động viên');
+      const cac = list.length === 1 ? '' : 'các ';
+      const khac = d.ly_do === 'khac';
+      const noiDung = String(d.noi_dung_ve || '').trim().replace(/[.;,]+$/, '');
+      const purpose = khac ? [' về địa phương ', F(noiDung, '……………')] : [' về tham dự giải ', Fd(giai(d.ten_giai))];
       const blocks = [
         M.kinhGui([[F(d.kinh_gui)]]),
-        P(['Trung tâm Huấn luyện thể thao quốc gia nhận được Công văn số ', F(d.so_cv_den, '…/…'), ' ', FD(d.ngay_cv_den), ' của ', F(d.don_vi_gui), ' về việc xin phép cho huấn luyện viên, vận động viên đang tập huấn đội tuyển ', team(d), ' quốc gia về tham dự giải ', Fd(giai(d.ten_giai)), '. Trung tâm Huấn luyện thể thao quốc gia đồng ý giải quyết cho các huấn luyện viên, vận động viên có tên sau được trở về địa phương gồm:'])
+        P(['Trung tâm Huấn luyện thể thao quốc gia nhận được Công văn số ', F(d.so_cv_den, '…/…'), ' ', FD(d.ngay_cv_den), ' của ', F(d.don_vi_gui), ' về việc xin phép cho ' + who + ' đang tập huấn đội tuyển ', team(d), ' quốc gia'].concat(purpose).concat(['. Trung tâm Huấn luyện thể thao quốc gia đồng ý giải quyết cho ' + cac + who + ' có tên sau được trở về địa phương' + (list.length > 1 ? ' gồm' : '') + ':']))
       ];
       // Trình bày như mẫu chuẩn: nhãn – họ tên – thuộc đội, căn thẳng cột, không gạch đầu dòng, không chấm phẩy
       const defDoi = /trẻ/i.test(d.doi_tuyen || '') ? 'Đội tuyển trẻ' : 'Đội tuyển';
@@ -280,16 +288,20 @@
       blocks.push(M.grid({ widths: [8, 25, 40, 27], rows: rows }));
       blocks.push(
         P(['Thời gian: '].concat(range(d)), { align: 'left', indent: true }),
-        P(['Trong thời gian các huấn luyện viên, vận động viên trở về địa phương, ', F(d.don_vi_quan_ly), ' chịu trách nhiệm quản lý toàn diện, đồng thời chi trả các chế độ cho các huấn luyện viên, vận động viên có tên nêu trên.']),
+        P(['Trong thời gian ' + cac + who + ' trở về địa phương, ', F(d.don_vi_quan_ly), ' chịu trách nhiệm quản lý toàn diện, đồng thời chi trả các chế độ cho ' + cac + who + ' có tên nêu trên.']),
         P(['Trân trọng./.']),
         M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d))
       );
       return {
         formCode: 'M05',
-        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v đồng ý cho HLV, VĐV về địa phương'], date: placeDate(d, S) },
+        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v đồng ý cho ' + (h.length && !v.length ? 'HLV' : (v.length && !h.length ? 'VĐV' : 'HLV, VĐV')) + ' về địa phương'], date: placeDate(d, S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, NOTE_END]
       };
+    },
+    check: function (d) {
+      const n = U.daysInclusive(d.tu_ngay, d.den_ngay);
+      return (n != null && n < 1) ? [{ level: 'error', msg: '“Đến ngày” phải sau hoặc bằng “Từ ngày” (kiểm tra lại năm trong công văn đề nghị).' }] : [];
     }
   });
 
@@ -1499,7 +1511,15 @@
   T.forEach(function (t) {
     if (!t.contract && /M\.closing\(/.test(String(t.build))) t.fields = t.fields.concat(KY_FIELDS);
   });
+  // Mọi văn bản đều phải ghi người soạn (lưu ở Bản nháp, Lịch sử và thống kê)
+  const SOAN_FIELDS = [
+    { group: 'Người soạn văn bản' },
+    { key: 'nguoi_soan', label: 'Người soạn văn bản (họ và tên)', type: 'text', required: true, mustHave: true, list: 'soan', remember: 'soan', placeholder: 'VD: Phạm Ngọc Thắng', help: 'Bắt buộc. Dùng để lưu trữ, thống kê văn bản đã soạn.' }
+  ];
+  T.forEach(function (t) {
+    if (!t.fields.some(function (f) { return f.key === 'nguoi_soan'; })) t.fields = t.fields.concat(SOAN_FIELDS);
+  });
 
   window.QLHL_TEMPLATES = T;
-  window.QLHL_HELPERS = { signerList: signerList, vietTat: vietTat, suggestCenter: suggestCenter, people: people, countRoles: countRoles, pickLeave: pickLeave };
+  window.QLHL_HELPERS = { SOAN_FIELDS: SOAN_FIELDS, signerList: signerList, vietTat: vietTat, suggestCenter: suggestCenter, people: people, countRoles: countRoles, pickLeave: pickLeave };
 })();

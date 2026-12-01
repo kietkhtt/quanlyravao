@@ -19,7 +19,8 @@ Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý 
 9. **Hợp đồng lao động hàng loạt**: chọn mẫu Hợp đồng → “Tạo hàng loạt từ Excel” → tải file Excel mẫu, điền danh sách → tải lên → nhận file .zip (mỗi người 1 hợp đồng, tự chọn đúng mẫu HĐ-M1…M8, kèm bảng kết quả).
 9a. Số Quyết định chỉ cần nhập phần số (VD `125`), ký hiệu `/QĐ-TDTTVN` có sẵn.
 10. Đội tập huấn tại các Ban (Đà Lạt, Cần Thơ, Mũi Né): chọn trong danh sách; nơi khác chọn “Địa điểm khác” và tự điền.
-10a. Văn bản Trung tâm gửi đi (M05, M10, M11, M14, M15): **bắt buộc nhập Người soạn văn bản**; chưa nhập thì không xuất Word, không in được. Tên viết tắt tự hiện ở dòng “Lưu”.
+10a. **Mọi văn bản bắt buộc nhập Người soạn văn bản** (kể cả hợp đồng hàng loạt, biểu mẫu Word tự thêm); chưa nhập thì không xuất Word, không in, không lưu nháp được. Văn bản Trung tâm gửi đi có tên viết tắt ở dòng “Lưu”.
+10b. Người soạn được ghi ở Bản nháp, Lịch sử và **Thống kê (quản trị)** — tổng hợp toàn bộ văn bản theo người soạn, biểu mẫu, tháng; tải Excel. Chỉ quản trị viên được xoá bản nháp, lịch sử, thống kê.
 11. Tờ trình (BM.06–11) và báo cáo kết quả giải (BM.16) của Ban huấn luyện không ghi số.
 
 Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
@@ -77,6 +78,10 @@ Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc �
 - Bản xem trước chia trang A4 đúng như file Word (cùng cỡ chữ, giãn dòng, lề); đoạn văn dài được tách giữa 2 trang, bảng danh sách tách theo hàng và lặp lại tiêu đề.
 - Khối ký luôn đi cùng “Trân trọng” và dòng nội dung cuối, không đứng một mình ở trang sau.
 - Nếu trang cuối chỉ còn ít nội dung, phần mềm tự giảm nhẹ khoảng cách đoạn và giãn dòng (vẫn trong giới hạn NĐ 30: cách dòng từ đơn đến 1,5) để gọn trang. File Word ghi rõ kiểu giãn dòng nên Word, LibreOffice, WPS hiển thị như nhau.
+
+## Đọc công văn đề nghị của địa phương (M05)
+
+Nút **“Đọc từ công văn đề nghị (PDF/ảnh)”**: tự lấy đơn vị đề nghị (Kính gửi), số, ngày công văn, tên HLV/VĐV, môn, thời gian xin về và nội dung xin về (tham dự giải hoặc nội dung khác, VD tiếp tục học tập). Câu chữ tự đổi theo đối tượng (chỉ VĐV, chỉ HLV hoặc cả hai; 1 người không dùng “các”). Thời gian sai (đến ngày trước từ ngày) được cảnh báo để kiểm tra lại với địa phương. Hộp thoại kết quả hiện ảnh phần đầu văn bản và nút mở file gốc để đối chiếu số, ngày.
 
 ## Cài đặt chung và quyền quản trị
 

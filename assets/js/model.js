@@ -73,7 +73,7 @@
   M.table = function (o) {
     const t = Object.assign({ t: 'table', size: 13 }, o);
     // Gán độ rộng (%) cho từng ô tiêu đề, có tính gộp hàng/gộp cột
-    const occ = [];
+    const occ = [], leaf = [];
     t.head = t.head.map(function (row, r) {
       occ[r] = occ[r] || [];
       let c = 0;
@@ -83,10 +83,14 @@
         let w = 0;
         for (let k = 0; k < span; k++) w += (t.widths[c + k] || 0);
         for (let rr = r; rr < r + rs; rr++) { occ[rr] = occ[rr] || []; for (let k = 0; k < span; k++) occ[rr][c + k] = true; }
+        for (let k = 0; k < span; k++) leaf[c + k] = cell.text; // tiêu đề sâu nhất của từng cột
         c += span;
         return Object.assign({}, cell, { w: w });
       });
     });
+    // Cột Đơn vị, Chức danh, Nhiệm vụ, Năm sinh… luôn căn giữa
+    const CENTER = /^(stt|tt|đơn vị|chức danh|chức vụ|nhiệm vụ|vai trò|năm sinh|giới tính|nam|nữ|ngày sinh)$/i;
+    t.align = (t.widths || []).map(function (w, i) { return CENTER.test(String(leaf[i] || '').trim()) ? 'center' : ((t.align && t.align[i]) || 'left'); });
     return t;
   };
 

@@ -172,9 +172,20 @@
   }
 
   // Tìm Sở theo đơn vị/tỉnh (kể cả tên tỉnh cũ trước sáp nhập)
+  // Viết đầy đủ tên đơn vị viết tắt (ĐH, TDTT, CLB, TP.HCM…)
+  function expandUnit(u) {
+    return String(u || '').trim()
+      .replace(/\bTP\.?\s*HCM\b|\bTPHCM\b|\bHCM\b|\bSài Gòn\b/gi, 'Thành phố Hồ Chí Minh')
+      .replace(/^TT\s+/i, 'Trung tâm ').replace(/(^|[\s,(])HL\s*&\s*TĐ(?=[\s,)]|$)/g, '$1Huấn luyện và Thi đấu')
+      .replace(/(^|[\s,(])ĐH(?=[\s,)]|$)/g, '$1Đại học').replace(/\bTDTT\b/g, 'Thể dục thể thao').replace(/\bCLB\b/g, 'Câu lạc bộ')
+      .replace(/\bTP\.\s*/g, 'thành phố ').replace(/\s+/g, ' ');
+  }
   function soFromUnit(unit) {
+    unit = expandUnit(unit);
     const f = U.fold(unit);
     if (!f) return '';
+    // Đơn vị trực tiếp quản lý (trường, câu lạc bộ, trung tâm…): gửi thẳng đơn vị đó
+    if (/^(truong|hoc vien|vien|cau lac bo|trung tam|cong ty)\b/.test(f) && !/huan luyen the thao quoc gia|^trung tam hlttqg/.test(f)) return unit.charAt(0).toUpperCase() + unit.slice(1);
     // Đơn vị lực lượng vũ trang (xét trước tên tỉnh, VD "Công an Hà Nội")
     if (/quan doi|quan khu|bo quoc phong|the cong|\bbqp\b|qdnd/.test(f)) return 'Trung tâm Thể dục Thể thao Quân đội';
     if (/cong an|\bcand\b|\bbca\b/.test(f)) return 'Trung tâm Huấn luyện và Thi đấu Thể dục thể thao Công an Nhân dân';
@@ -282,6 +293,7 @@
     meta.innerHTML = html;
     $('#btn-batch').hidden = !t.contract;
     $('#btn-qd').hidden = !t.qdImport;
+    if (t.qdImport) $('#btn-qd').textContent = t.qdImport.mode === 'cv' ? 'Đọc từ công văn đề nghị (PDF/ảnh)' : 'Đọc từ Quyết định (PDF/ảnh)';
     $$('[data-place]', meta).forEach(function (b) {
       b.addEventListener('click', function () {
         if (b.dataset.place !== t.place) switchTemplate(t.sibling, true);
@@ -804,17 +816,124 @@
       const base = t.fileName ? t.fileName(d) : t.title;
       const name = safeName(t.code + ' - ' + base + ' - ' + day) + (st.clean ? '' : ' (ban huong dan)') + '.docx';
       U.download(blob, name);
-      addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, data: U.clone(data()) });
-      if (d.nguoi_soan && d.nguoi_soan.trim()) {
-        const names = U.store.get('soanNames', []).filter(function (x) { return x !== d.nguoi_soan.trim(); });
-        names.unshift(d.nguoi_soan.trim()); U.store.set('soanNames', names.slice(0, 20)); renderDatalists();
-      }
+      addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, soan: (d.nguoi_soan || '').trim(), action: 'Word', data: U.clone(data()) });
+      rememberSoan(d.nguoi_soan);
+      logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'word' });
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
       toast('Không tạo được file Word: ' + e.message, true);
     } finally {
       btn.disabled = false; btn.innerHTML = old;
+    }
+  }
+
+  function rememberSoan(n) {
+    n = String(n || '').trim(); if (!n) return;
+    const names = U.store.get('soanNames', []).filter(function (x) { return x !== n; });
+    names.unshift(n); U.store.set('soanNames', names.slice(0, 20)); renderDatalists();
+  }
+  /* ----- Thống kê văn bản (gửi về máy chủ; mất mạng thì xếp hàng gửi sau) ----- */
+  const STATS_API = '/api/stats';
+  function logStat(rec) {
+    if (!apiAvailable()) return;
+    const q = U.store.get('statsQueue', []);
+    q.push(Object.assign({ t: new Date().toISOString(), n: 1 }, rec, { s: String(rec.s || '').trim() }));
+    U.store.set('statsQueue', q.slice(-200));
+    flushStats();
+  }
+  let flushing = false;
+  async function flushStats() {
+    if (flushing || !apiAvailable()) return;
+    const q = U.store.get('statsQueue', []);
+    if (!q.length) return;
+    flushing = true;
+    try {
+      const batch = q.slice(0, 20);
+      const r = await fetch(STATS_API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'log', recs: batch }) });
+      if (r.ok) { U.store.set('statsQueue', U.store.get('statsQueue', []).slice(batch.length)); flushing = false; if (q.length > batch.length) flushStats(); return; }
+    } catch (e) { /* ngoại tuyến: gửi lại lần sau */ }
+    flushing = false;
+  }
+  window.QLHL_LOGSTAT = logStat;
+
+  // Bảng thống kê toàn bộ văn bản đã soạn (chỉ quản trị viên)
+  async function openStats() {
+    if (!apiAvailable()) { toast('Thống kê chỉ có khi dùng bản trên mạng.', true); return; }
+    if (!st.adminPw && !(await adminLogin())) return;
+    async function load() {
+      const r = await fetch(STATS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': st.adminPw }, body: JSON.stringify({ action: 'list' }) });
+      const j = await r.json().catch(function () { return {}; });
+      if (r.status === 401) { adminLogout(); throw new Error('Phiên quản trị hết hạn. Đăng nhập lại.'); }
+      if (!r.ok || !j.ok) throw new Error(j.error || 'Không tải được thống kê.');
+      return j.recs || [];
+    }
+    let recs;
+    try { recs = await load(); } catch (e) { toast(e.message, true); return; }
+    const ACT = { word: 'Xuất Word', 'in': 'In / PDF', loat: 'Hàng loạt' };
+    function fmtT(t) { const d = new Date(t); return isNaN(d) ? t : d.toLocaleString('vi-VN', { hour12: false }); }
+    let month = '', sel = new Set();
+    while (true) {
+      const months = Array.from(new Set(recs.map(function (r) { return String(r.t).slice(0, 7); }))).sort().reverse();
+      const view = function () { return recs.filter(function (r) { return !month || String(r.t).slice(0, 7) === month; }); };
+      function group(list, key) {
+        const m = {};
+        list.forEach(function (r) { const k = r[key] || '(không rõ)'; m[k] = (m[k] || 0) + (r.n || 1); });
+        return Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (a, b) { return b[1] - a[1]; });
+      }
+      function sumTable(title, rows, head) {
+        return '<h4 style="margin:10px 0 4px">' + title + '</h4><div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>' + head + '</th><th>Số văn bản</th></tr></thead><tbody>' +
+          (rows.length ? rows.map(function (r, i) { return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(r[0]) + '</td><td class="n">' + r[1] + '</td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">Chưa có dữ liệu.</td></tr>') + '</tbody></table></div>';
+      }
+      function paint(box) {
+        const list = view();
+        const total = list.reduce(function (a, r) { return a + (r.n || 1); }, 0);
+        box.innerHTML = '<p class="muted">Tổng: <b>' + total + '</b> văn bản (' + list.length + ' lượt).</p>' +
+          sumTable('Theo người soạn', group(list, 's'), 'Người soạn') +
+          sumTable('Theo biểu mẫu', group(list.map(function (r) { return Object.assign({}, r, { mt: (r.m || '') + ' – ' + (r.ti || '') }); }), 'mt'), 'Biểu mẫu') +
+          '<h4 style="margin:10px 0 4px">Chi tiết</h4><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table class="list"><thead><tr><th><input type="checkbox" id="st-all" aria-label="Chọn tất cả"></th><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Biểu mẫu</th><th>Đội / đơn vị</th><th>Hình thức</th></tr></thead><tbody>' +
+          list.slice(0, 1000).map(function (r, i) {
+            return '<tr><td><input type="checkbox" data-sid="' + U.esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtT(r.t)) + '</td><td>' + U.esc(r.s) + '</td><td><span class="badge">' + U.esc(r.m) + '</span> ' + U.esc(r.ti) + '</td><td>' + U.esc(r.d || '') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      const res = await dialog('<h3>Thống kê văn bản đã soạn</h3>' +
+        '<label class="lbl" for="st-month">Tháng</label><select id="st-month"><option value="">Tất cả</option>' + months.map(function (m) { return '<option value="' + m + '"' + (m === month ? ' selected' : '') + '>' + m.slice(5) + '/' + m.slice(0, 4) + '</option>'; }).join('') + '</select>' +
+        '<div id="st-box"></div>',
+        [{ label: 'Đóng', value: 'cancel' }, { label: 'Tải Excel', value: 'xlsx' }, { label: 'Xoá mục đã chọn', value: 'del', danger: true }],
+        function (body) {
+          const box = body.querySelector('#st-box');
+          paint(box);
+          body.querySelector('#st-month').addEventListener('change', function (e) { month = e.target.value; sel.clear(); paint(box); });
+          box.addEventListener('change', function (e) {
+            if (e.target.id === 'st-all') { box.querySelectorAll('[data-sid]').forEach(function (c) { c.checked = e.target.checked; if (c.checked) sel.add(c.dataset.sid); else sel.delete(c.dataset.sid); }); return; }
+            const id = e.target.dataset.sid; if (!id) return;
+            if (e.target.checked) sel.add(id); else sel.delete(id);
+          });
+        });
+      if (res === 'xlsx') {
+        const list = view();
+        const rows = [['STT', 'Thời gian', 'Người soạn', 'Mã mẫu', 'Biểu mẫu', 'Đội / đơn vị', 'Hình thức', 'Số văn bản']].concat(list.map(function (r, i) {
+          return [String(i + 1), fmtT(r.t), r.s || '', r.m || '', r.ti || '', r.d || '', ACT[r.a] || r.a || '', String(r.n || 1)];
+        }));
+        const byS = [['STT', 'Người soạn', 'Số văn bản']].concat(group(list, 's').map(function (r, i) { return [String(i + 1), r[0], String(r[1])]; }));
+        U.download(window.XLSX_LITE.write([{ name: 'Chi tiet', rows: rows, widths: [6, 20, 24, 10, 48, 24, 14, 12], header: true, freeze: true }, { name: 'Theo nguoi soan', rows: byS, widths: [6, 30, 14], header: true }]),
+          'Thong ke van ban' + (month ? ' ' + month : '') + '.xlsx');
+        continue;
+      }
+      if (res === 'del') {
+        if (!sel.size) { toast('Chưa chọn mục nào.', true); continue; }
+        const ok = await dialog('<h3>Xoá ' + sel.size + ' mục thống kê?</h3><p class="muted">Không khôi phục được.</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
+        if (ok !== 'ok') continue;
+        try {
+          const r = await fetch(STATS_API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': st.adminPw }, body: JSON.stringify({ action: 'delete', ids: Array.from(sel) }) });
+          const j = await r.json().catch(function () { return {}; });
+          if (!r.ok || !j.ok) throw new Error(j.error || 'Không xoá được.');
+          toast('Đã xoá ' + j.n + ' mục.');
+          sel.clear(); recs = await load();
+        } catch (e) { toast(e.message, true); }
+        continue;
+      }
+      return;
     }
   }
 
@@ -830,12 +949,22 @@
     if (!(await preflight('in'))) return;
     const root = $('#print-root');
     root.innerHTML = t.custom ? customPreviewHTML(t) : window.PAGINATE.render(buildDoc(), st.clean, M).html;
+    const d = data();
+    addHistory({ tplId: t.id, code: t.code, title: t.title, file: '(In / PDF) ' + t.title, soan: (d.nguoi_soan || '').trim(), action: 'In', data: U.clone(d) });
+    rememberSoan(d.nguoi_soan);
+    logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'in' });
     setTimeout(function () { window.print(); }, 50);
   }
 
   /* ================= BẢN NHÁP ================= */
   async function saveDraft() {
     const t = tpl(), d = data();
+    if (!String(d.nguoi_soan || '').trim()) {
+      await dialog('<h3>Chưa nhập người soạn</h3><p>Nhập <b>Người soạn văn bản (họ và tên)</b> trước khi lưu nháp. Thông tin này dùng để lưu trữ, thống kê.</p>', [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
+      const f = (t.fields || []).find(function (x) { return x.key === 'nguoi_soan'; }); if (f) focusMissing([f]);
+      return;
+    }
+    rememberSoan(d.nguoi_soan);
     const suggested = (t.fileName ? t.fileName(filled(t, d)) : t.title).trim();
     const existing = st.drafts.find(function (x) { return x.id === st.currentDraftId; });
     const r = await dialog('<h3>Lưu bản nháp</h3><label class="lbl" for="draft-name">Tên bản nháp</label><input type="text" id="draft-name" value="' + U.esc(existing ? existing.name : suggested) + '">' +
@@ -845,9 +974,9 @@
     if (r === 'cancel') return;
     const name = (($('#draft-name') || {}).value || suggested || t.title).trim();
     if (r === 'update' && existing) {
-      Object.assign(existing, { name: name, data: U.clone(d), updatedAt: U.nowStamp(), tplId: t.id, code: t.code, title: t.title });
+      Object.assign(existing, { name: name, data: U.clone(d), updatedAt: U.nowStamp(), tplId: t.id, code: t.code, title: t.title, soan: d.nguoi_soan.trim() });
     } else {
-      const dr = { id: U.uid('d'), name: name, tplId: t.id, code: t.code, title: t.title, data: U.clone(d), updatedAt: U.nowStamp() };
+      const dr = { id: U.uid('d'), name: name, tplId: t.id, code: t.code, title: t.title, soan: d.nguoi_soan.trim(), data: U.clone(d), updatedAt: U.nowStamp() };
       st.drafts.unshift(dr);
       st.currentDraftId = dr.id;
     }
@@ -872,19 +1001,22 @@
     const dl = $('#drafts-list');
     if (!st.drafts.length) dl.innerHTML = '<div class="empty">Chưa có bản nháp. Bấm “Lưu nháp” khi đang soạn để lưu lại.</div>';
     else {
-      dl.innerHTML = '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Tên bản nháp</th><th>Biểu mẫu</th><th>Cập nhật</th><th></th></tr></thead><tbody>' +
+      const adm = canDelete();
+      dl.innerHTML = '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Tên bản nháp</th><th>Biểu mẫu</th><th>Người soạn</th><th>Cập nhật</th><th></th></tr></thead><tbody>' +
         st.drafts.map(function (x, i) {
-          return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + U.esc(x.name) + '</b></td><td><span class="badge">' + U.esc(x.code) + '</span> ' + U.esc(x.title) + '</td><td>' + U.esc(x.updatedAt) + '</td>' +
-            '<td class="acts"><button class="btn sm" data-open="' + x.id + '">Mở</button> <button class="btn sm" data-dup="' + x.id + '">Nhân bản</button> <button class="btn sm danger" data-del="' + x.id + '">Xoá</button></td></tr>';
+          const soan = x.soan || (x.data && x.data.nguoi_soan) || '';
+          return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + U.esc(x.name) + '</b></td><td><span class="badge">' + U.esc(x.code) + '</span> ' + U.esc(x.title) + '</td><td>' + (soan ? U.esc(soan) : '<span class="muted">—</span>') + '</td><td>' + U.esc(x.updatedAt) + '</td>' +
+            '<td class="acts"><button class="btn sm" data-open="' + x.id + '">Mở</button> <button class="btn sm" data-dup="' + x.id + '">Nhân bản</button>' + (adm ? ' <button class="btn sm danger" data-del="' + x.id + '">Xoá</button>' : '') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
     }
     const hl = $('#history-list');
     if (!st.history.length) hl.innerHTML = '<div class="empty">Chưa xuất văn bản nào.</div>';
     else {
-      hl.innerHTML = '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Tên file</th><th></th></tr></thead><tbody>' +
+      hl.innerHTML = '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Tên file</th><th>Người soạn</th><th></th></tr></thead><tbody>' +
         st.history.map(function (x, i) {
-          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(x.at) + '</td><td>' + U.esc(x.file) + '</td><td class="acts"><button class="btn sm" data-hopen="' + x.id + '">Soạn lại</button></td></tr>';
-        }).join('') + '</tbody></table></div><div style="margin-top:8px"><button class="btn sm danger" id="btn-clear-history">Xoá lịch sử</button></div>';
+          const soan = x.soan || (x.data && x.data.nguoi_soan) || '';
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(x.at) + '</td><td>' + U.esc(x.file) + '</td><td>' + (soan ? U.esc(soan) : '<span class="muted">—</span>') + '</td><td class="acts"><button class="btn sm" data-hopen="' + x.id + '">Soạn lại</button></td></tr>';
+        }).join('') + '</tbody></table></div>' + (canDelete() ? '<div style="margin-top:8px"><button class="btn sm danger" id="btn-clear-history">Xoá lịch sử</button></div>' : '');
     }
   }
 
@@ -894,7 +1026,7 @@
     return {
       id: c.id, code: c.code, title: c.title, category: c.category || 'Khác', target: c.target || '', description: c.desc || 'Biểu mẫu Word tự thêm.',
       custom: true, fileKey: c.fileKey, placeholders: c.placeholders || [],
-      fields: (c.placeholders || []).map(function (p) { return { key: p, label: humanize(p), type: /^(ghi_chu|noi_dung|mo_ta)/.test(p) ? 'textarea' : 'text' }; }),
+      fields: (c.placeholders || []).filter(function (p) { return p !== 'nguoi_soan'; }).map(function (p) { return { key: p, label: humanize(p), type: /^(ghi_chu|noi_dung|mo_ta)/.test(p) ? 'textarea' : 'text' }; }).concat(window.QLHL_HELPERS.SOAN_FIELDS),
       fileName: function (d) { return c.title; }
     };
   }
@@ -903,13 +1035,15 @@
     info.className = 'fgroup';
     info.textContent = 'Các trường trong file Word';
     form.appendChild(info);
-    if (!t.fields.length) {
+    if (!t.fields.some(function (f) { return f.key && f.key !== 'nguoi_soan'; })) {
       const p = document.createElement('p'); p.className = 'full muted';
       p.textContent = 'File này chưa có trường {ten_truong} nào. Mở file Word, gõ các trường dạng {ho_ten}, {doi_tuyen}… rồi “Thay file” trong tab Biểu mẫu.';
       form.appendChild(p);
-      return;
     }
-    t.fields.forEach(function (f) { form.appendChild(fieldEl(f, d, d)); });
+    t.fields.forEach(function (f) {
+      if (f.group) { const g = document.createElement('div'); g.className = 'fgroup'; g.textContent = f.group; form.appendChild(g); return; }
+      form.appendChild(fieldEl(f, d, d));
+    });
   }
   async function loadCustomParas(t) {
     if (st.customCache[t.id]) return st.customCache[t.id];
@@ -1231,6 +1365,8 @@
     } catch (e) { /* ngoại tuyến: dùng cài đặt đã lưu */ }
   }
   function canEdit() { return !st.central || !!st.adminPw; }
+  // Xoá bản nháp, lịch sử, thống kê: chỉ quản trị viên (khi dùng bản trên mạng)
+  function canDelete() { return !apiAvailable() || !!st.adminPw; }
   async function adminLogin() {
     const r = await dialog('<h3>Đăng nhập quản trị</h3><p class="muted">Chỉ quản trị viên được sửa Cài đặt chung (áp dụng cho mọi người dùng).</p><label class="lbl" for="adm-pw">Mật khẩu quản trị</label><input type="password" id="adm-pw" autocomplete="current-password">',
       [{ label: 'Huỷ', value: 'cancel' }, { label: 'Đăng nhập', value: 'ok', primary: true }]);
@@ -1241,12 +1377,13 @@
       const j = await res.json().catch(function () { return {}; });
       if (!res.ok || !j.ok) { toast(j.error || 'Đăng nhập không thành công.', true); return; }
       st.adminPw = pw; try { sessionStorage.setItem('qlhl.adminPw', pw); } catch (e) { /* bỏ qua */ }
-      renderSettings(); toast('Đã đăng nhập quản trị.');
+      renderSettings(); renderDraftsView(); toast('Đã đăng nhập quản trị.');
+      return true;
     } catch (e) { toast('Không kết nối được máy chủ.', true); }
   }
   function adminLogout() {
     st.adminPw = null; try { sessionStorage.removeItem('qlhl.adminPw'); } catch (e) { /* bỏ qua */ }
-    renderSettings(); toast('Đã đăng xuất quản trị.');
+    renderSettings(); renderDraftsView(); toast('Đã đăng xuất quản trị.');
   }
   async function saveCentral() {
     const s2 = U.clone(st.settings); delete s2.theme;
@@ -1335,7 +1472,7 @@
       '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
       '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +
       '<div class="sec"><h4>6. Hợp đồng lao động hàng loạt</h4><p>Chọn một mẫu Hợp đồng lao động → bấm <b>“Tạo hàng loạt từ Excel”</b> → tải file Excel mẫu, điền mỗi người một dòng → tải file lên. Phần mềm tự chọn đúng mẫu HĐ-M1…M8 (theo vai trò, cấp đội, HLV trưởng, tuổi VĐV), kiểm tra thiếu thông tin và xuất 1 file .zip chứa toàn bộ hợp đồng kèm bảng danh sách.</p></div>' +
-      '<div class="sec"><h4>7. Đọc Quyết định tập huấn</h4><p>Ở mẫu M05, M10, M11, M14 bấm <b>“Đọc từ Quyết định (PDF/ảnh)”</b>, chọn file PDF hoặc ảnh chụp QĐ. Phần mềm tự lấy số, ngày QĐ, đội tuyển, thời gian, danh sách HLV, VĐV; Anh/Chị kiểm tra, sửa rồi bấm “Điền vào mẫu”. File chỉ đọc trên máy, không gửi lên mạng. Ảnh chụp nên thẳng, đủ sáng, rõ chữ.</p></div>' +
+      '<div class="sec"><h4>7. Đọc Quyết định tập huấn</h4><p>Ở mẫu M05 bấm <b>“Đọc từ công văn đề nghị”</b> để lấy đơn vị đề nghị, số, ngày công văn, tên VĐV, môn, thời gian, nội dung xin về. Ở mẫu M10, M11, M14 bấm <b>“Đọc từ Quyết định (PDF/ảnh)”</b>, chọn file PDF hoặc ảnh chụp QĐ. Phần mềm tự lấy số, ngày QĐ, đội tuyển, thời gian, danh sách HLV, VĐV; Anh/Chị kiểm tra, sửa rồi bấm “Điền vào mẫu”. File chỉ đọc trên máy, không gửi lên mạng. Ảnh chụp nên thẳng, đủ sáng, rõ chữ.</p></div>' +
       '<div class="sec"><h4>8. Hỗ trợ</h4><p>Điện thoại: <a href="tel:0379550647"><b>037.955.0647</b></a> · Email: <a href="mailto:kietkhtt@gmail.com"><b>kietkhtt@gmail.com</b></a></p></div></div>',
       [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
   }
@@ -1493,6 +1630,8 @@
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.open) { const x = st.drafts.find(function (y) { return y.id === b.dataset.open; }); if (x) { openData(x.tplId, x.data, x.id); toast('Đã mở bản nháp “' + x.name + '”.'); } }
       if (b.dataset.dup) { const x = st.drafts.find(function (y) { return y.id === b.dataset.dup; }); if (x) { const c = U.clone(x); c.id = U.uid('d'); c.name = x.name + ' (bản sao)'; c.updatedAt = U.nowStamp(); st.drafts.unshift(c); U.store.set('drafts', st.drafts); renderDraftsView(); } }
+      if (b.id === 'btn-stats') { openStats(); return; }
+      if ((b.dataset.del || b.id === 'btn-clear-history') && !canDelete()) { toast('Chỉ quản trị viên được xoá. Đăng nhập quản trị ở tab Cài đặt.', true); return; }
       if (b.dataset.del) {
         const x = st.drafts.find(function (y) { return y.id === b.dataset.del; });
         const r = await dialog('<h3>Xoá bản nháp?</h3><p>“' + U.esc(x.name) + '”</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Xoá', value: 'ok', danger: true }]);
@@ -1551,6 +1690,7 @@
     const h = (location.hash || '').slice(1);
     if (['forms', 'contacts', 'drafts', 'settings'].indexOf(h) >= 0) selectTab(h);
     loadCentral();
+    setTimeout(flushStats, 3000);
     if (!window.docx) toast('Không tải được thư viện xuất Word. Kiểm tra thư mục vendor/.', true);
   }
   // Cho phép kiểm thử tự động
