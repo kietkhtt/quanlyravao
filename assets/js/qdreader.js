@@ -33,37 +33,80 @@
     return tessP;
   }
 
-  // rows: [{y, parts:[{x, w, s}]}] (y tăng dần từ trên xuống). Ghép dòng xuống-dòng trong ô bảng vào dòng có số thứ tự phía trên.
+  // Nhận diện cột theo tiêu đề bảng
+  const COLMAP = [
+    [/^(tt|stt|so tt)$/, 'tt'], [/ho va ten|ho ten/, 'ho_ten'], [/nam|nam sinh/, 'nam_sinh'], [/gioi|gioi tinh/, 'gioi_tinh'],
+    [/don vi|dia phuong|noi cu/, 'don_vi'], [/chuc vu|chuc danh|nhiem vu|vi tri/, 'chuc_danh'], [/ghi chu/, 'ghi_chu']
+  ];
+  function colKey(t) {
+    const f = U.fold(t).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    for (const c of COLMAP) if (c[0].test(f)) return c[1];
+    return null;
+  }
+  // rows: [{yd, parts:[{x, w, s}]}] — yd tăng dần từ trên xuống, parts đã gộp thành cụm
   function rowsToText(rows) {
+    rows.sort(function (a, b) { return a.yd - b.yd; });
     rows.forEach(function (r) { r.parts.sort(function (a, b) { return a.x - b.x; }); });
-    const out = [];
-    let anchor = null; // dòng bảng gần nhất (bắt đầu bằng số thứ tự)
-    rows.forEach(function (r) {
-      const first = (r.parts[0] && r.parts[0].s.trim()) || '';
-      if (/^\d{1,3}[.)]?$/.test(first) || /^\d{1,3}[.)]?\s/.test(first)) {
-        anchor = { parts: r.parts.map(function (p) { return { x: p.x, w: p.w, s: p.s }; }), idx: out.length };
-        out.push(anchor);
-        return;
-      }
-      // dòng tiếp nối: mọi mảnh đều nằm trong vùng cột của dòng bảng phía trên và dòng ngắn
-      if (anchor && r.parts.length <= anchor.parts.length && r.parts.every(function (p) { return p.x >= anchor.parts[0].x + 4; })) {
-        const ok = r.parts.every(function (p) {
-          let best = null;
-          anchor.parts.forEach(function (q) { if (q.x <= p.x + 8 && (!best || q.x > best.x)) best = q; });
-          if (!best) return false;
-          p._to = best; return true;
+    const lines = [];
+    // tìm dòng tiêu đề bảng
+    const hi = rows.findIndex(function (r) { return r.parts.some(function (p) { return /ho va ten|ho ten/.test(U.fold(p.s)); }); });
+    if (hi >= 0) {
+      // cột = các cụm của dòng tiêu đề (+ dòng tiêu đề thứ 2 sát dưới, VD "sinh", "tính")
+      const cols = [];
+      rows[hi].parts.forEach(function (p) { cols.push({ x: p.x, cx: p.x + p.w / 2, t: p.s }); });
+      const h = rows[hi];
+      [rows[hi - 1], rows[hi + 1]].forEach(function (r2) {
+        if (!r2 || Math.abs(r2.yd - h.yd) > 25 || r2.parts.some(function (p) { return /^\d{1,3}[.)]?(\s|$)/.test(p.s); })) return;
+        r2.parts.forEach(function (p) {
+          const c = cols.reduce(function (best, c) { return !best || Math.abs(c.cx - (p.x + p.w / 2)) < Math.abs(best.cx - (p.x + p.w / 2)) ? c : best; }, null);
+          if (c && Math.abs(c.cx - (p.x + p.w / 2)) < 40) c.t += ' ' + p.s; else cols.push({ x: p.x, cx: p.x + p.w / 2, t: p.s });
         });
-        if (ok && r.parts.length && r.parts.map(function (p) { return p.s; }).join(' ').length < 60) {
-          r.parts.forEach(function (p) { p._to.s += ' ' + p.s; });
-          return;
-        }
+        r2._hdr = true;
+      });
+      cols.sort(function (a, b) { return a.cx - b.cx; });
+      cols.forEach(function (c) { c.key = colKey(c.t); });
+      const nameCol = cols.find(function (c) { return c.key === 'ho_ten'; });
+      const nearest = function (x) { return cols.reduce(function (best, c) { return !best || Math.abs(c.cx - x) < Math.abs(best.cx - x) ? c : best; }, null); };
+      // các dòng phía dưới tiêu đề
+      const recs = []; const loose = [];
+      let i = hi + 1;
+      for (; i < rows.length; i++) {
+        const r = rows[i];
+        if (r._hdr) continue;
+        const txt = r.parts.map(function (p) { return p.s; }).join(' ');
+        if (/^\s*(nơi nhận|kt\.|tm\.|người lập|cục trưởng)/i.test(txt) && recs.length) break;
+        const first = r.parts[0];
+        const m = first && first.s.match(/^(\d{1,3})\s*[.)]?\s*(.*)$/);
+        const cells = {};
+        r.parts.forEach(function (p, k) {
+          let str = p.s, x = p.x + p.w / 2;
+          if (k === 0 && m) {
+            if (!m[2]) return;              // chỉ có số thứ tự
+            str = m[2]; x = nameCol ? nameCol.cx : x;
+          }
+          let c = nearest(x);
+          if (c && c.key === 'tt' && !/^\d{1,3}[.)]?$/.test(str.trim())) c = cols[cols.indexOf(c) + 1] || c;
+          if (!c || !c.key || c.key === 'tt') return;
+          cells[c.key] = (cells[c.key] ? cells[c.key] + ' ' : '') + str;
+        });
+        if (m) recs.push({ yd: r.yd, n: +m[1], cells: cells });
+        else if (Object.keys(cells).length) loose.push({ yd: r.yd, cells: cells });
       }
-      anchor = null;
-      out.push({ parts: r.parts });
-    });
-    return out.map(function (r) {
-      return r.parts.map(function (p) { return p.s.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | ');
-    }).join('\n');
+      // gắn chữ của dòng phụ (ô nhiều dòng) vào dòng có số thứ tự gần nhất; dòng phía trên đặt trước
+      loose.forEach(function (l) {
+        let best = null;
+        recs.forEach(function (rc) { if (!best || Math.abs(rc.yd - l.yd) < Math.abs(best.yd - l.yd)) best = rc; });
+        if (!best || Math.abs(best.yd - l.yd) > 40) return;
+        Object.keys(l.cells).forEach(function (k) {
+          best.cells[k] = l.yd < best.yd ? l.cells[k] + (best.cells[k] ? ' ' + best.cells[k] : '') : (best.cells[k] ? best.cells[k] + ' ' : '') + l.cells[k];
+        });
+      });
+      rows.slice(0, hi).forEach(function (r) { lines.push(r.parts.map(function (p) { return p.s; }).join(' ')); });
+      recs.forEach(function (rc) { lines.push('§ROW§' + JSON.stringify(rc.cells)); });
+      rows.slice(i).forEach(function (r) { lines.push(r.parts.map(function (p) { return p.s; }).join(' ')); });
+      return lines.join('\n');
+    }
+    return rows.map(function (r) { return r.parts.map(function (p) { return p.s.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | '); }).join('\n');
   }
   // Gom các mảnh chữ của pdf.js thành dòng theo toạ độ
   function itemsToLines(items) {
@@ -71,8 +114,8 @@
     items.forEach(function (it) {
       if (!it.str || !it.str.trim()) return;
       const y = Math.round(it.transform[5]), x = it.transform[4];
-      let row = rows.find(function (r) { return Math.abs(r.y - y) <= 3; });
-      if (!row) { row = { y: y, parts: [] }; rows.push(row); }
+      let row = rows.find(function (r) { return Math.abs(r.y - y) <= 4; });
+      if (!row) { row = { y: y, yd: -y, parts: [] }; rows.push(row); }
       row.parts.push({ x: x, s: it.str, w: it.width || 0 });
     });
     rows.sort(function (a, b) { return b.y - a.y; });
@@ -99,7 +142,7 @@
     lines.forEach(function (ln) {
       const yc = (ln.bbox.y0 + ln.bbox.y1) / 2, h = ln.bbox.y1 - ln.bbox.y0;
       let row = rows.find(function (r) { return Math.abs(r.yc - yc) < Math.max(6, h * 0.5); });
-      if (!row) { row = { yc: yc, parts: [] }; rows.push(row); }
+      if (!row) { row = { yc: yc, yd: yc, parts: [] }; rows.push(row); }
       const words = ln.words || [];
       let cur = null;
       words.forEach(function (w) {
@@ -132,6 +175,37 @@
     } finally { await worker.terminate(); }
   }
 
+  // Đọc chữ trong các ô ký số / ô nhập trên trang (số, ngày văn bản được chèn khi ký số)
+  async function sigFieldItems(page, progress) {
+    const ann = await page.getAnnotations();
+    const sigs = ann.filter(function (a) { return a.subtype === 'Widget' && a.rect && (a.fieldType === 'Sig' || !a.fieldValue) && (a.rect[2] - a.rect[0]) < 200 && (a.rect[3] - a.rect[1]) < 60; });
+    if (!sigs.length) return [];
+    progress('Đang đọc số, ngày trong ô ký số…');
+    const vp = page.getViewport({ scale: 4 });
+    const c = document.createElement('canvas');
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    await page.render({ canvasContext: c.getContext('2d'), viewport: vp, canvas: c }).promise;
+    const T = await loadTesseract();
+    const worker = await T.createWorker('vie', 1, { workerPath: BASE + 'tesseract/worker.min.js', corePath: BASE + 'tesseract/core', langPath: BASE + 'tesseract/lang', gzip: true });
+    const out = [];
+    try {
+      await worker.setParameters({ tessedit_char_whitelist: '0123456789', tessedit_pageseg_mode: '7' });
+      for (const a of sigs) {
+        const p1 = vp.convertToViewportPoint(a.rect[0], a.rect[1]), p2 = vp.convertToViewportPoint(a.rect[2], a.rect[3]);
+        const r = [p1[0], p1[1], p2[0], p2[1]];
+        const x0 = Math.max(0, Math.min(r[0], r[2]) - 6), y0 = Math.max(0, Math.min(r[1], r[3]) - 6);
+        const w = Math.abs(r[2] - r[0]) + 12, h = Math.abs(r[3] - r[1]) + 12;
+        const crop = document.createElement('canvas'); crop.width = w; crop.height = h;
+        const cx = crop.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+        cx.drawImage(c, x0, y0, w, h, 0, 0, w, h);
+        const res = await worker.recognize(crop);
+        const t = (res.data.text || '').replace(/\D/g, '');
+        if (t && t.length <= 6) out.push({ str: t, transform: [1, 0, 0, 1, a.rect[0], (a.rect[1] + a.rect[3]) / 2 - 4], width: a.rect[2] - a.rect[0] });
+      }
+    } finally { await worker.terminate(); }
+    return out;
+  }
+
   async function readFile(file, progress) {
     progress = progress || function () {};
     const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
@@ -144,7 +218,9 @@
       for (let i = 1; i <= n; i++) {
         const page = await doc.getPage(i);
         const tc = await page.getTextContent();
-        text += itemsToLines(tc.items) + '\n';
+        let items = tc.items;
+        try { items = items.concat(await sigFieldItems(page, progress)); } catch (e) { console.warn('Không đọc được ô ký số:', e); }
+        text += itemsToLines(items) + '\n';
       }
       if (text.replace(/\s/g, '').length > 80) return { text: text, method: 'PDF có sẵn chữ' };
       // PDF scan: vẽ từng trang thành ảnh rồi OCR
@@ -183,11 +259,11 @@
 
   function parse(raw) {
     const text = String(raw || '').normalize('NFC').replace(/\r/g, '').replace(/[ \t]+/g, ' ');
-    const flat = text.replace(/\s*\n\s*/g, ' ');
+    const flat = text.replace(/\s*\|\s*/g, ' ').replace(/\s*\n\s*/g, ' ');
     const out = { people: [] };
-    let m = flat.match(/Số\s*[:.]?\s*(\d{1,5})\s*\/\s*Q[ĐD]\s*[-–]\s*TDTT/i) || flat.match(/\b(\d{1,5})\s*\/\s*Q[ĐD]\s*[-–]\s*TDTTVN/i);
+    let m = flat.match(/Số\s*[:.]?\s*(\d{1,5})\s*\/\s*Q[ĐD]\s*[-–]\s*TDTT/);  // chỉ lấy ở dòng “Số …” đầu văn bản; không lấy số QĐ trong phần căn cứ
     if (m) out.so_qd = m[1];
-    m = flat.match(/(?:Hà Nội|Thành phố [^,]{2,20}|TP\.?\s*[^,]{2,20}|Tp\.?\s*[^,]{2,20})\s*,\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i) || flat.match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(20\d\d)/i);
+    m = flat.match(/(?:Hà Nội|Thành phố [^,]{2,20}|TP\.?\s*[^,]{2,20}|Tp\.?\s*[^,]{2,20})\s*,\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i) || flat.slice(0, 400).match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(20\d\d)/i);
     if (m) out.ngay_qd = iso(m[1], m[2], m[3]);
     m = flat.match(/tập huấn\s+(?:các\s+)?đội tuyển\s+(.{2,50}?)\s+quốc gia/i);
     if (m) {
@@ -197,7 +273,7 @@
     m = flat.match(/từ\s*ngày\s*(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})\s*(?:đến|-|–)\s*(?:hết\s*)?(?:ngày\s*)?(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})/i);
     if (m) { out.tu_ngay = iso(m[1], m[2], m[3]); out.den_ngay = iso(m[4], m[5], m[6]); }
     else {
-      m = flat.match(/từ\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})(?:\s*năm\s*(\d{4}))?\s*(?:đến|-|–)\s*(?:hết\s*)?ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
+      m = flat.match(/từ\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})(?:\s*năm\s*(\d{4}))?\s*(?:đến|-|–)\s*(?:hết\s*)?(?:ngày\s*)?(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i);
       if (m) { out.tu_ngay = iso(m[1], m[2], m[3] || m[6]); out.den_ngay = iso(m[4], m[5], m[6]); }
     }
     m = flat.match(/tại\s+(Trung tâm [^,.;()]{5,80})/i);
@@ -206,6 +282,14 @@
     // Danh sách: dòng bắt đầu bằng số thứ tự; tiêu đề mục "Huấn luyện viên"/"Vận động viên" đặt vai trò mặc định
     let curRole = '';
     text.split('\n').forEach(function (line) {
+      if (line.indexOf('§ROW§') === 0) {
+        let c = {}; try { c = JSON.parse(line.slice(5)); } catch (e) { return; }
+        if (!c.ho_ten) return;
+        const y = String(c.nam_sinh || '').match(/(19|20)\d\d/);
+        const role = c.chuc_danh ? (String(c.chuc_danh).match(ROLE) ? normRole(String(c.chuc_danh).match(ROLE)[0] + (/trưởng/i.test(c.chuc_danh) ? ' trưởng' : '')) : String(c.chuc_danh).trim()) : curRole;
+        out.people.push({ ho_ten: String(c.ho_ten).replace(/\s+/g, ' ').trim(), nam_sinh: y ? y[0] : '', gioi_tinh: /n[ữu]/i.test(c.gioi_tinh || '') ? 'Nữ' : (/nam/i.test(c.gioi_tinh || '') ? 'Nam' : ''), don_vi: String(c.don_vi || '').trim(), chuc_danh: role });
+        return;
+      }
       const l = line.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
       if (!l) return;
       const head = l.match(/^(?:[IVX]+|[A-D])[.)]?\s*(Huấn luyện viên|Vận động viên|HLV|VĐV)\b/i) || (l.length < 40 && l.match(/^(Huấn luyện viên|Vận động viên)\s*:?\s*$/i));

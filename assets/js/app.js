@@ -638,6 +638,10 @@
     const out = [];
     const miss = missingFields(t, d);
     if (miss.length) out.push({ level: 'warn', msg: 'Còn ' + miss.length + ' mục chưa nhập: ' + miss.map(function (f) { return f.label; }).join(', ') + '. Chỗ thiếu được tô vàng trên văn bản.', missing: miss });
+    // Văn bản Trung tâm gửi đi: bắt buộc có người soạn (không có thì không cho xuất, in)
+    (t.fields || []).forEach(function (f) {
+      if (f.mustHave && !String(d[f.key] || '').trim()) out.unshift({ level: 'error', msg: 'Bắt buộc nhập “' + f.label + '” trước khi xuất hoặc in văn bản.', missing: [f] });
+    });
     if (t.check) { try { (t.check(filled(t, d), st.settings) || []).forEach(function (c) { out.push(c); }); } catch (e) { console.error(e); } }
     if (!out.some(function (c) { return c.level === 'error' || c.level === 'warn'; })) out.unshift({ level: 'ok', msg: 'Đã nhập đủ thông tin bắt buộc.' });
     return out;

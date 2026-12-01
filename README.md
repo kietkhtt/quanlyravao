@@ -19,6 +19,7 @@ Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý 
 9. **Hợp đồng lao động hàng loạt**: chọn mẫu Hợp đồng → “Tạo hàng loạt từ Excel” → tải file Excel mẫu, điền danh sách → tải lên → nhận file .zip (mỗi người 1 hợp đồng, tự chọn đúng mẫu HĐ-M1…M8, kèm bảng kết quả).
 9a. Số Quyết định chỉ cần nhập phần số (VD `125`), ký hiệu `/QĐ-TDTTVN` có sẵn.
 10. Đội tập huấn tại các Ban (Đà Lạt, Cần Thơ, Mũi Né): chọn trong danh sách; nơi khác chọn “Địa điểm khác” và tự điền.
+10a. Văn bản Trung tâm gửi đi (M05, M10, M11, M14, M15): **bắt buộc nhập Người soạn văn bản**; chưa nhập thì không xuất Word, không in được. Tên viết tắt tự hiện ở dòng “Lưu”.
 11. Tờ trình (BM.06–11) và báo cáo kết quả giải (BM.16) của Ban huấn luyện không ghi số.
 
 Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
@@ -69,7 +70,7 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 
 ## Đọc thông tin từ Quyết định tập huấn (M05, M10, M11, M14)
 
-Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc ảnh chụp QĐ; phần mềm đọc **ngay trên máy** (không gửi file ra ngoài) — PDF có chữ đọc trực tiếp, bản scan/ảnh nhận dạng chữ tiếng Việt (Tesseract). Tự tách số QĐ, ngày QĐ, đội tuyển, thời gian tập huấn và danh sách HLV, VĐV; hiện bảng để kiểm tra, sửa trước khi điền vào mẫu. Thư viện: `vendor/pdfjs` (pdf.js), `vendor/tesseract` (Tesseract.js + dữ liệu tiếng Việt).
+Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc ảnh chụp QĐ; phần mềm đọc **ngay trên máy** (không gửi file ra ngoài) — PDF có chữ đọc trực tiếp, bản scan/ảnh nhận dạng chữ tiếng Việt (Tesseract). Tự tách số QĐ, ngày QĐ, đội tuyển, thời gian tập huấn và danh sách HLV, VĐV; hiện bảng để kiểm tra, sửa trước khi điền vào mẫu. Số và ngày QĐ chèn khi ký số (nằm trong ô chữ ký số) được nhận dạng riêng; số QĐ trong phần căn cứ không bị lấy nhầm. Thư viện: `vendor/pdfjs` (pdf.js), `vendor/tesseract` (Tesseract.js + dữ liệu tiếng Việt).
 
 ## Cài đặt chung và quyền quản trị
 

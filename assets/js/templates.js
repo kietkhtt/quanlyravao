@@ -1490,7 +1490,7 @@
     { key: 'ky_quyen_han', label: 'Quyền hạn ký (VD: KT. GIÁM ĐỐC)', type: 'text', half: true, required: true, showIf: function (d) { return d.nguoi_ky === '__other'; } },
     { key: 'ky_chuc_vu', label: 'Chức vụ (VD: PHÓ GIÁM ĐỐC)', type: 'text', half: true, showIf: function (d) { return d.nguoi_ky === '__other'; } },
     { key: 'ky_ho_ten', label: 'Họ tên người ký', type: 'text', required: true, showIf: function (d) { return d.nguoi_ky === '__other'; } },
-    { key: 'nguoi_soan', label: 'Người soạn văn bản (họ và tên)', type: 'text', half: true, list: 'soan', remember: 'soan', placeholder: 'VD: Phạm Ngọc Thắng' },
+    { key: 'nguoi_soan', label: 'Người soạn văn bản (họ và tên)', type: 'text', half: true, required: true, mustHave: true, list: 'soan', remember: 'soan', placeholder: 'VD: Phạm Ngọc Thắng' },
     { key: 'viet_tat', label: 'Viết tắt ở dòng “Lưu”', type: 'text', half: true, auto: function (d) { return vietTat(d.nguoi_soan); } }
   ];
   T.forEach(function (t) {
