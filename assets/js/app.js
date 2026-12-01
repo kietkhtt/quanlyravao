@@ -13,6 +13,8 @@
     tenTrungTam: 'Trung tâm Huấn luyện thể thao quốc gia',
     diaDanh: 'Tp. Hồ Chí Minh',
     signer: { quyenHan: 'KT. GIÁM ĐỐC', chucVu: 'PHÓ GIÁM ĐỐC', hoTen: 'Nguyễn Ngọc Long' },
+    signers: 'GIÁM ĐỐC | | Phạm Thanh Tú\nKT. GIÁM ĐỐC | PHÓ GIÁM ĐỐC | Nguyễn Ngọc Long\nKT. GIÁM ĐỐC | PHÓ GIÁM ĐỐC | Nguyễn Trọng Nguyên\nKT. GIÁM ĐỐC | PHÓ GIÁM ĐỐC | Nguyễn Duy Chức',
+    signerDefault: 'Nguyễn Ngọc Long',
     phongQLHL: 'Phòng Quản lý huấn luyện và Công tác chính trị',
     phongQLHLTat: 'PHÒNG QLHL&CTCT',
     phongNN: 'Phòng Quản lý Nuôi dưỡng và Y học thể thao',
@@ -154,6 +156,7 @@
       team: DATA.doiTuyen.concat(extrasOf('doituyen')),
       so: so.concat(DATA.trungTamTDTT, DATA.theThaoNganh, DATA.lienDoan, extrasOf('so'), extrasOf('trungtam'), extrasOf('nganh'), extrasOf('liendoan'), extrasOf('khac')),
       unit: DATA.tinhThanh.map(function (t) { return shortProvince(t.ten); }).concat(DATA.theThaoNganh, DATA.trungTamTDTT, extrasOf('trungtam'), extrasOf('nganh'), extrasOf('khac')),
+      soan: U.store.get('soanNames', []),
       phong: [st.settings.phongQLHL, st.settings.phongHCTH, st.settings.phongNN, st.settings.phongCTTB],
       ban: String(st.settings.bans || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean)
     };
@@ -388,6 +391,21 @@
         });
         suf.hidden = v.indexOf('/') >= 0;
         input.appendChild(inp); input.appendChild(suf);
+        break;
+      }
+      case 'signer': {
+        wrap.innerHTML = label;
+        input = document.createElement('select');
+        input.id = id;
+        const list = H.signerList(st.settings);
+        const cur = d[f.key] || st.settings.signerDefault || (list[0] && list[0].hoTen) || '';
+        if (!d[f.key]) d[f.key] = cur;
+        input.innerHTML = list.map(function (k) {
+          const cv = String(k.chucVu || k.quyenHan || '').replace(/^KT\.\s*/i, '').toLocaleLowerCase('vi-VN');
+          const label2 = (cv ? cv.charAt(0).toLocaleUpperCase('vi-VN') + cv.slice(1) + ' ' : '') + k.hoTen;
+          return '<option value="' + U.esc(k.hoTen) + '"' + (cur === k.hoTen ? ' selected' : '') + '>' + U.esc(label2) + '</option>';
+        }).join('') + '<option value="__other"' + (cur === '__other' ? ' selected' : '') + '>Người ký khác (tự điền)…</option>';
+        input.addEventListener('change', function () { onChange(f.key, input.value, { rerender: true }); });
         break;
       }
       case 'text': case 'team': case 'so': case 'unit':
@@ -746,6 +764,10 @@
       const name = safeName(t.code + ' - ' + base + ' - ' + day) + (st.clean ? '' : ' (ban huong dan)') + '.docx';
       U.download(blob, name);
       addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, data: U.clone(data()) });
+      if (d.nguoi_soan && d.nguoi_soan.trim()) {
+        const names = U.store.get('soanNames', []).filter(function (x) { return x !== d.nguoi_soan.trim(); });
+        names.unshift(d.nguoi_soan.trim()); U.store.set('soanNames', names.slice(0, 20)); renderDatalists();
+      }
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
@@ -1131,7 +1153,7 @@
   /* ================= TAB CÀI ĐẶT ================= */
   const SETTINGS_UI = [
     { legend: 'Cơ quan ban hành', items: [['capTren', 'Cơ quan chủ quản (in hoa)'], ['donVi', 'Tên đơn vị (in hoa, xuống dòng bằng Enter)', 'textarea'], ['tenTrungTam', 'Tên đơn vị trong nội dung'], ['diaDanh', 'Địa danh ghi ngày tháng']] },
-    { legend: 'Người ký công văn, tờ trình của Trung tâm', items: [['signer.quyenHan', 'Quyền hạn ký (VD: KT. GIÁM ĐỐC)'], ['signer.chucVu', 'Chức vụ'], ['signer.hoTen', 'Họ và tên']] },
+    { legend: 'Người ký công văn, tờ trình của Trung tâm', items: [['signers', 'Danh sách người ký — mỗi dòng: Quyền hạn | Chức vụ | Họ tên', 'textarea'], ['signerDefault', 'Người ký mặc định (họ tên, có trong danh sách)']] },
     { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng QL Nuôi dưỡng và YHTT (đầy đủ)'], ['phongNNNgan', 'Phòng QL Nuôi dưỡng và YHTT (trong nội dung)'], ['phongNNTat', 'Phòng QL Nuôi dưỡng và YHTT (khối ký)'], ['phongNNNoiNhan', 'Phòng QL Nuôi dưỡng và YHTT (nơi nhận)'], ['phongCTTB', 'Phòng QL Công trình, thiết bị (đầy đủ)'], ['phongCTTBTat', 'Phòng QL Công trình, thiết bị (khối ký)'], ['maQHNS', 'Mã QHNS (mẫu Phòng QLCT,TB)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
     { legend: 'Ký hiệu văn bản', items: [['khCV', 'Công văn của Trung tâm'], ['khTTrTT', 'Tờ trình của Trung tâm'], ['khTTrBHL', 'Tờ trình của Ban huấn luyện'], ['khBC', 'Báo cáo của Ban huấn luyện'], ['khBB', 'Biên bản của Phòng']] },
     { legend: 'Nơi nhận — dòng Lưu', items: [['luu', 'Lưu (VD: VT, QLHL)'], ['nguoiSoan', 'Viết tắt tên người soạn (VD: NVA)'], ['soBanLuu', 'Số bản lưu (VD: 02)']] },
@@ -1145,9 +1167,70 @@
   ];
   function sGet(path) { return path.split('.').reduce(function (o, k) { return o ? o[k] : undefined; }, st.settings); }
   function sSet(path, v) { const ks = path.split('.'); let o = st.settings; for (let i = 0; i < ks.length - 1; i++) o = o[ks[i]]; o[ks[ks.length - 1]] = v; }
+  /* ----- Cài đặt chung (máy chủ) ----- */
+  const API = '/api/settings';
+  st.central = false; st.adminPw = null; st.dirty = false;
+  try { st.adminPw = sessionStorage.getItem('qlhl.adminPw') || null; } catch (e) { st.adminPw = null; }
+  function apiAvailable() { return /^https?:$/.test(location.protocol); }
+  async function loadCentral() {
+    if (!apiAvailable()) return;
+    try {
+      const r = await fetch(API, { cache: 'no-store' });
+      if (!r.ok) return;
+      const j = await r.json();
+      st.central = true;
+      st.centralAt = j.updatedAt || null;
+      if (j.settings) {
+        const theme = st.settings.theme;
+        st.settings = mergeSettings(j.settings);
+        st.settings.theme = U.store.get('theme', theme || 'auto');
+        U.store.set('settings', st.settings);
+      }
+      renderDatalists(); renderAll(); if (!$('#view-settings').hidden) renderSettings();
+    } catch (e) { /* ngoại tuyến: dùng cài đặt đã lưu */ }
+  }
+  function canEdit() { return !st.central || !!st.adminPw; }
+  async function adminLogin() {
+    const r = await dialog('<h3>Đăng nhập quản trị</h3><p class="muted">Chỉ quản trị viên được sửa Cài đặt chung (áp dụng cho mọi người dùng).</p><label class="lbl" for="adm-pw">Mật khẩu quản trị</label><input type="password" id="adm-pw" autocomplete="current-password">',
+      [{ label: 'Huỷ', value: 'cancel' }, { label: 'Đăng nhập', value: 'ok', primary: true }]);
+    if (r !== 'ok') return;
+    const pw = ($('#adm-pw') || {}).value || '';
+    try {
+      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': pw }, body: JSON.stringify({ action: 'login' }) });
+      const j = await res.json().catch(function () { return {}; });
+      if (!res.ok || !j.ok) { toast(j.error || 'Đăng nhập không thành công.', true); return; }
+      st.adminPw = pw; try { sessionStorage.setItem('qlhl.adminPw', pw); } catch (e) { /* bỏ qua */ }
+      renderSettings(); toast('Đã đăng nhập quản trị.');
+    } catch (e) { toast('Không kết nối được máy chủ.', true); }
+  }
+  function adminLogout() {
+    st.adminPw = null; try { sessionStorage.removeItem('qlhl.adminPw'); } catch (e) { /* bỏ qua */ }
+    renderSettings(); toast('Đã đăng xuất quản trị.');
+  }
+  async function saveCentral() {
+    const s2 = U.clone(st.settings); delete s2.theme;
+    try {
+      const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-admin-password': st.adminPw }, body: JSON.stringify({ action: 'save', settings: s2 }) });
+      const j = await res.json().catch(function () { return {}; });
+      if (res.status === 401) { adminLogout(); toast('Phiên quản trị hết hạn hoặc sai mật khẩu. Đăng nhập lại.', true); return; }
+      if (!res.ok || !j.ok) { toast(j.error || 'Không lưu được.', true); return; }
+      st.dirty = false; st.centralAt = j.updatedAt; renderSettings();
+      toast('Đã lưu Cài đặt chung — áp dụng cho mọi người dùng (sau khi họ tải lại trang).');
+    } catch (e) { toast('Không kết nối được máy chủ.', true); }
+  }
+
   function renderSettings() {
     const f = $('#settings-form');
-    f.innerHTML = SETTINGS_UI.map(function (g) {
+    const locked = !canEdit();
+    let bar = '';
+    if (st.central) {
+      bar = '<div class="admin-bar ' + (locked ? 'locked' : 'on') + '">' + (locked
+        ? '<span>🔒 <b>Cài đặt chung</b> do quản trị viên quản lý — chỉ xem. Cập nhật lần cuối: ' + U.esc(st.centralAt ? new Date(st.centralAt).toLocaleString('vi-VN') : 'chưa có (đang dùng mặc định)') + '.</span><button type="button" class="btn sm primary" data-adm="login">Đăng nhập quản trị</button>'
+        : '<span>✏️ Đang sửa <b>Cài đặt chung</b> với quyền quản trị' + (st.dirty ? ' — <b style="color:var(--warn)">có thay đổi chưa lưu</b>' : '') + '.</span><span><button type="button" class="btn sm primary" data-adm="save">Lưu cài đặt chung</button> <button type="button" class="btn sm" data-adm="logout">Đăng xuất</button></span>') + '</div>';
+    } else if (apiAvailable()) {
+      bar = '<div class="admin-bar locked"><span>Không kết nối được máy chủ cài đặt chung — đang dùng cài đặt lưu trên máy này.</span></div>';
+    }
+    f.innerHTML = bar + SETTINGS_UI.map(function (g) {
       return '<fieldset><legend>' + U.esc(g.legend) + '</legend>' + g.items.map(function (it) {
         const id = 's-' + it[0].replace('.', '-'), v = sGet(it[0]) || '';
         let input;
@@ -1157,6 +1240,9 @@
         return '<div><label class="lbl" for="' + id + '">' + U.esc(it[1]) + '</label>' + input + '</div>';
       }).join('') + '</fieldset>';
     }).join('');
+    // khoá các ô (trừ Giao diện — tuỳ chọn riêng từng máy)
+    $$('#settings-form [data-s]').forEach(function (el) { if (el.dataset.s !== 'theme') el.disabled = locked; });
+    $('#btn-reset-settings').hidden = locked;
   }
 
   /* ================= SAO LƯU / KHÔI PHỤC ================= */
@@ -1185,7 +1271,7 @@
         for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
         await U.files.put(k, new Blob([arr]));
       }
-      st.settings = mergeSettings(p.settings); st.work = p.work || {}; st.drafts = p.drafts || []; st.history = p.history || []; st.customs = p.customs || []; st.extras = p.contacts || [];
+      if (!st.central) st.settings = mergeSettings(p.settings); st.work = p.work || {}; st.drafts = p.drafts || []; st.history = p.history || []; st.customs = p.customs || []; st.extras = p.contacts || [];
       U.store.set('settings', st.settings); U.store.set('work', st.work); U.store.set('drafts', st.drafts); U.store.set('history', st.history); U.store.set('customs', st.customs); U.store.set('contacts', st.extras);
       st.customCache = {};
       applyTheme(); renderDatalists(); renderAll(); renderFormsView(); renderDraftsView(); renderSettings(); renderContacts();
@@ -1384,16 +1470,26 @@
     // Cài đặt
     $('#settings-form').addEventListener('input', function (e) {
       const k = e.target.dataset.s; if (!k) return;
+      if (k !== 'theme' && !canEdit()) return;
       sSet(k, e.target.value);
       U.store.set('settings', st.settings);
-      if (k === 'theme') applyTheme();
+      if (k === 'theme') { U.store.set('theme', e.target.value); applyTheme(); }
+      else if (st.central && !st.dirty) { st.dirty = true; renderSettings(); const el = $('#settings-form [data-s="' + k + '"]'); if (el) { el.focus(); try { const n = el.value.length; el.setSelectionRange(n, n); } catch (er) { /* bỏ qua */ } } }
       if (k === 'bans') renderDatalists();
       schedulePreview();
     });
+    $('#settings-form').addEventListener('click', function (e) {
+      const b = e.target.closest('[data-adm]'); if (!b) return;
+      if (b.dataset.adm === 'login') adminLogin();
+      if (b.dataset.adm === 'logout') adminLogout();
+      if (b.dataset.adm === 'save') saveCentral();
+    });
+    window.addEventListener('beforeunload', function (e) { if (st.dirty && st.adminPw) { e.preventDefault(); e.returnValue = ''; } });
     $('#btn-reset-settings').addEventListener('click', async function () {
+      if (!canEdit()) return;
       const r = await dialog('<h3>Khôi phục cài đặt mặc định?</h3>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Khôi phục', value: 'ok', danger: true }]);
       if (r !== 'ok') return;
-      st.settings = mergeSettings(null); U.store.set('settings', st.settings); applyTheme(); renderSettings(); renderDatalists(); schedulePreview();
+      st.settings = mergeSettings(null); U.store.set('settings', st.settings); if (st.central) st.dirty = true; applyTheme(); renderSettings(); renderDatalists(); schedulePreview();
       toast('Đã khôi phục cài đặt mặc định.');
     });
 
@@ -1411,6 +1507,7 @@
     renderDraftsView();
     const h = (location.hash || '').slice(1);
     if (['forms', 'contacts', 'drafts', 'settings'].indexOf(h) >= 0) selectTab(h);
+    loadCentral();
     if (!window.docx) toast('Không tải được thư viện xuất Word. Kiểm tra thư mục vendor/.', true);
   }
   // Cho phép kiểm thử tự động

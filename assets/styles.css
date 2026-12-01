@@ -342,3 +342,9 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
   .forms-list td.acts { text-align: left; white-space: normal; }
   .forms-list td.acts .btn { margin: 2px 4px 2px 0; }
 }
+
+/* Thanh quản trị Cài đặt chung */
+.admin-bar { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: var(--radius); font-size: 13.5px; border: 1px solid var(--line); }
+.admin-bar.locked { background: var(--info-soft); }
+.admin-bar.on { background: var(--warn-soft); border-color: var(--warn); }
+.settings [disabled] { opacity: .75; cursor: not-allowed; background: var(--bg); }

@@ -59,10 +59,36 @@
       opt.tre ? ' trẻ' : '', ' quốc gia', opt.taiTT ? ' tại Trung tâm Huấn luyện thể thao quốc gia' : '', ' năm ' + yr(d), opt.end || ';']);
   }
 
-  function signer(S) { return { lines: [S.signer.quyenHan, S.signer.chucVu], name: [S.signer.hoTen] }; }
-  function luu(S) {
+  // Danh sách người ký (Cài đặt): mỗi dòng "Quyền hạn | Chức vụ | Họ tên"
+  function signerList(S) {
+    return String(S.signers || '').split('\n').map(function (l) {
+      const p = l.split('|').map(function (x) { return x.trim(); });
+      return p.length >= 3 && p[2] ? { quyenHan: p[0], chucVu: p[1], hoTen: p[2] } : null;
+    }).filter(Boolean);
+  }
+  function signer(S, d) {
+    d = d || {};
+    let k;
+    if (d.nguoi_ky === '__other') k = { quyenHan: d.ky_quyen_han || '', chucVu: d.ky_chuc_vu || '', hoTen: d.ky_ho_ten || '' };
+    else {
+      const list = signerList(S);
+      k = list.find(function (x) { return x.hoTen === (d.nguoi_ky || S.signerDefault); }) || list[0] || S.signer;
+    }
+    const lines = [k.quyenHan, k.chucVu].map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+    return { lines: lines.length ? lines : [{ text: '……………', miss: true }], name: [k.hoTen ? k.hoTen : { text: '……………', miss: true }] };
+  }
+  // Tên viết tắt người soạn: bỏ họ, lấy chữ cái đầu tên đệm + tên (Phạm Ngọc Thắng -> NT)
+  function vietTat(name) {
+    const w = String(name || '').trim().split(/\s+/).filter(Boolean);
+    if (!w.length) return '';
+    const parts = w.length > 1 ? w.slice(1) : w;
+    return parts.map(function (x) { return x.charAt(0).toLocaleUpperCase('vi-VN'); }).join('');
+  }
+  function luu(S, d) {
+    d = d || {};
     let s = '- Lưu: ' + S.luu;
-    if (S.nguoiSoan) s += ', ' + S.nguoiSoan;
+    const vt = (d.viet_tat || '').trim() || vietTat(d.nguoi_soan) || S.nguoiSoan;
+    if (vt) s += ', ' + vt;
     if (S.soBanLuu) s += ' (' + S.soBanLuu + ')';
     return [s + '.'];
   }
@@ -254,7 +280,7 @@
         P([(i++) + '. Thời gian: '].concat(range(d)).concat(['.']), { align: 'left' }),
         P(['Trong thời gian các huấn luyện viên, vận động viên trở về địa phương, ', F(d.don_vi_quan_ly), ' chịu trách nhiệm quản lý toàn diện, đồng thời chi trả các chế độ cho các huấn luyện viên, vận động viên có tên nêu trên.']),
         P(['Trân trọng./.']),
-        M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S)], signer(S))
+        M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d))
       );
       return {
         formCode: 'M05',
@@ -534,7 +560,7 @@
       blocks.push(
         P(['Trung tâm Huấn luyện thể thao quốc gia trân trọng đề nghị quý Lãnh đạo và các đơn vị có liên quan tạo điều kiện, hỗ trợ cho huấn luyện viên, vận động viên lên tập trung đúng thời gian thông báo. Mọi chế độ, chính sách tập huấn của huấn luyện viên, vận động viên được hưởng theo Quyết định của Cục Thể dục thể thao Việt Nam.']),
         P(['Trân trọng./.']),
-        M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S)], signer(S)),
+        M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d)),
         M.pageBreak(),
         M.appendixTitle([['DANH SÁCH TẬP HUẤN ĐỘI TUYỂN ' + TEAM(d) + ' QUỐC GIA'], ['TẠI ' + U.upper(S.tenTrungTam)]],
           ['(Kèm theo Công văn số: ', F(d.so_vb, '……'), '/' + S.khCV + ' ', FD(d.ngay_vb), '\ncủa ' + S.tenTrungTam + ')']),
@@ -590,7 +616,7 @@
         P(['Thời gian: Kể từ ', FD(d.tu_ngay), '.']),
         P(['Trung tâm Huấn luyện thể thao quốc gia thông báo đến ', F(d.ten_so), ' được biết để quản lý và chi trả chế độ cho ' + dt.full + '.']),
         P(['Trân trọng./.']),
-        M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S)], signer(S))
+        M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d))
       );
       if (list.length >= 3) {
         blocks.push(M.pageBreak());
@@ -740,7 +766,7 @@
         P(['Đồng ý tiếp nhận ', list.length ? withNum(c.hlv) : F('', '…'), ' HLV và ', list.length ? withNum(c.vdv) : F('', '…'), ' VĐV đội ', team(d), ' quốc gia đơn vị ', F(d.don_vi), ' gửi tập huấn từ ngày ', FS(d.tu_ngay), ' – ', FS(d.den_ngay), ' (danh sách kèm theo).']),
         P(['Đề nghị địa phương liên hệ ' + endDot(S.lienHe) + ' để được hỗ trợ thực hiện các thủ tục có liên quan đến công tác tiếp nhận và phối hợp quản lý HLV, VĐV gửi tập huấn.']),
         P(['Trân trọng./.']),
-        M.closing([['- Như trên;'], ['- Các phòng, ban trực thuộc Trung tâm;'], ['- BHL đội tuyển ', team(d), ';'], luu(S)], signer(S)),
+        M.closing([['- Như trên;'], ['- Các phòng, ban trực thuộc Trung tâm;'], ['- BHL đội tuyển ', team(d), ';'], luu(S, d)], signer(S, d)),
         M.pageBreak(),
         M.appendixTitle([['DANH SÁCH HLV, VĐV ĐƠN VỊ ', { text: d.don_vi ? U.upper(d.don_vi) : '……', miss: !d.don_vi }, ' GỬI TẬP HUẤN NĂM ' + (U.year(d.tu_ngay) || yr(d))]],
           ['(Kèm theo Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', FD(d.ngay_vb), '\ncủa ' + S.tenTrungTam + ')']),
@@ -787,8 +813,10 @@
       { key: 'nguon', label: 'Trường hợp thôi tập huấn', type: 'radio', default: 'bhl', options: [
         { value: 'bhl', label: 'Ban huấn luyện đề xuất (vi phạm nội quy / không đáp ứng chuyên môn)' },
         { value: 'diaphuong', label: 'Địa phương có công văn xin thôi / rút về' },
-        { value: 'kyluat', label: 'Trung tâm xử lý kỷ luật theo quy định' }
+        { value: 'kyluat', label: 'Trung tâm xử lý kỷ luật theo quy định' },
+        { value: 'khac', label: 'Trường hợp khác (tự điền)' }
       ] },
+      { key: 'nguon_khac', label: 'Căn cứ / trường hợp khác', type: 'textarea', required: true, placeholder: 'VD: Đơn xin thôi tập huấn của vận động viên … ngày …', help: 'Ghi thành một dòng “Căn cứ …;” trong tờ trình.', showIf: function (d) { return d.nguon === 'khac'; } },
       { group: 'Căn cứ' },
       { key: 'cv_so', label: 'Số công văn địa phương', type: 'text', required: true, half: true, placeholder: 'VD: 210/SVHTTDL-TDTT', showIf: function (d) { return d.nguon === 'diaphuong'; } },
       { key: 'cv_ngay', label: 'Ngày công văn', type: 'date', required: true, half: true, showIf: function (d) { return d.nguon === 'diaphuong'; } },
@@ -813,6 +841,7 @@
       ];
       if (nguon === 'bhl') blocks.push(P(['Căn cứ ' + endDot(S.canCu282) + ';', N(2)]));
       blocks.push(qdTapHuan(d, { cucTruong: true, taiTT: true }));
+      if (nguon === 'khac') blocks.push(P(['Căn cứ ', Fd(String(d.nguon_khac || '').replace(/^căn cứ\s+/i, '')), ';']));
       if (nguon === 'diaphuong') blocks.push(P(['Căn cứ Công văn số ', F(d.cv_so, '……'), ' ', FD(d.cv_ngay), ' của ', F(d.cv_cua), ' về việc ', Fd(d.cv_ve_viec), ';', N(3)]));
       if (nguon !== 'kyluat' || d.ttr_so) blocks.push(P(['Căn cứ Tờ trình số ', docNo(d.ttr_so, '/TTr-BHL'), ' ', FD(d.ttr_ngay), ' của Ban huấn luyện đội tuyển ', team(d), ' về việc ', Fd(d.ttr_ve_viec), ';', N(4)]));
       blocks.push(P(['Trung tâm Huấn luyện thể thao quốc gia kính trình Lãnh đạo Cục Thể dục thể thao Việt Nam, Phòng Thể thao thành tích cao xem xét và phê duyệt cho thôi tập huấn đối với ' + dt.full + ' có tên sau' + (list.length >= 4 ? ' (danh sách kèm theo):' : ':'), N(5)]));
@@ -831,7 +860,7 @@
       blocks.push(
         P(['Thời gian thôi tập huấn: Từ ', FD(d.tu_ngay), '.']),
         P(['Trân trọng./.']),
-        M.closing([['- Như trên;'], luu(S)], signer(S))
+        M.closing([['- Như trên;'], luu(S, d)], signer(S, d))
       );
       if (list.length >= 4) {
         blocks.push(M.pageBreak());
@@ -1455,6 +1484,19 @@
     return data.trungTamTDTT.find(function (c) { return U.fold(c).indexOf(key) >= 0; }) || '';
   }
 
+  const KY_FIELDS = [
+    { group: 'Người ký, người soạn' },
+    { key: 'nguoi_ky', label: 'Người ký', type: 'signer' },
+    { key: 'ky_quyen_han', label: 'Quyền hạn ký (VD: KT. GIÁM ĐỐC)', type: 'text', half: true, required: true, showIf: function (d) { return d.nguoi_ky === '__other'; } },
+    { key: 'ky_chuc_vu', label: 'Chức vụ (VD: PHÓ GIÁM ĐỐC)', type: 'text', half: true, showIf: function (d) { return d.nguoi_ky === '__other'; } },
+    { key: 'ky_ho_ten', label: 'Họ tên người ký', type: 'text', required: true, showIf: function (d) { return d.nguoi_ky === '__other'; } },
+    { key: 'nguoi_soan', label: 'Người soạn văn bản (họ và tên)', type: 'text', half: true, list: 'soan', remember: 'soan', placeholder: 'VD: Phạm Ngọc Thắng' },
+    { key: 'viet_tat', label: 'Viết tắt ở dòng “Lưu”', type: 'text', half: true, auto: function (d) { return vietTat(d.nguoi_soan); } }
+  ];
+  T.forEach(function (t) {
+    if (!t.contract && /M\.closing\(/.test(String(t.build))) t.fields = t.fields.concat(KY_FIELDS);
+  });
+
   window.QLHL_TEMPLATES = T;
-  window.QLHL_HELPERS = { suggestCenter: suggestCenter, people: people, countRoles: countRoles, pickLeave: pickLeave };
+  window.QLHL_HELPERS = { signerList: signerList, vietTat: vietTat, suggestCenter: suggestCenter, people: people, countRoles: countRoles, pickLeave: pickLeave };
 })();

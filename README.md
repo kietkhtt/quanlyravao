@@ -67,6 +67,12 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 | 17 | Màn hình điện thoại bị tràn ngang, khổ A4 không co giãn | Chuyển “Nhập liệu / Xem trước”, A4 tự co theo màn hình |
 | 18 | Phụ thuộc thư viện CDN không cố định phiên bản | Thư viện đặt sẵn trong thư mục `vendor/` |
 
+## Cài đặt chung và quyền quản trị
+
+- Cài đặt (người ký, tên phòng, căn cứ, mức tiền hợp đồng…) là **cài đặt chung** lưu trên Vercel Blob, mọi máy tự tải khi mở trang.
+- Người dùng chỉ xem; muốn sửa phải bấm **Đăng nhập quản trị** và nhập mật khẩu, sau đó bấm **Lưu cài đặt chung**. Mỗi lần lưu có bản sao cũ trong `settings/history/`.
+- Mật khẩu là biến môi trường **ADMIN_PASSWORD** của dự án trên Vercel (không nằm trong mã nguồn). Đổi mật khẩu: Vercel → dự án soan-thao-qlhl → Settings → Environment Variables → sửa ADMIN_PASSWORD → Redeploy.
+
 ## Triển khai
 
 Đây là trang tĩnh. Có thể đưa lên Vercel, Netlify hoặc GitHub Pages bằng cách trỏ vào thư mục gốc. Không cần lệnh build.

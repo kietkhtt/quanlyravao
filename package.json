@@ -1,0 +1,9 @@
+{
+  "name": "ho-tro-soan-thao-van-ban",
+  "private": true,
+  "description": "Phần mềm hỗ trợ soạn thảo văn bản — Phòng QLHL&CTCT. Trang tĩnh + 1 hàm máy chủ /api/settings (cài đặt chung).",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@vercel/blob": "2.9.0"
+  }
+}
