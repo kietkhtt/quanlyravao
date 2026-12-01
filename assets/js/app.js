@@ -24,9 +24,22 @@
     phongHCTH: 'Phòng Hành chính - Tổng hợp',
     phongHCTHTat: 'PHÒNG HC,TH',
     khCV: 'HLTTQG-QLHL', khTTrBHL: 'TTr-BHL', khTTrTT: 'TTr-HLTTQG', khBC: 'BC-BHL', khBB: 'BB-QLHL',
-    luu: 'VT, QLHL', nguoiSoan: '', soBanLuu: '02',
-    canCu18: 'Quyết định số 18/QĐ-TDTTVN ngày 14 tháng 3 năm 2025 của Cục trưởng Cục Thể dục thể thao Việt Nam quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Trung tâm Huấn luyện thể thao quốc gia',
-    canCu282: 'Quyết định số 282/QĐ-TDTTVN ngày 21 tháng 4 năm 2026 của Cục trưởng Cục Thể dục thể thao Việt Nam về việc ban hành Quy định thành lập đội thể thao quốc gia',
+    luu: 'VT, QLHL&CTCT', nguoiSoan: '', soBanLuu: '02',
+    canCu18: 'Quyết định số 1584/QĐ-TDTTVN ngày 30/10/2026 của Cục trưởng Cục Thể dục thể thao Việt Nam quy định chức năng, nhiệm vụ, quyền hạn và cơ cấu tổ chức của Trung tâm Huấn luyện thể thao quốc gia',
+    canCu282: 'Quyết định số 282/QĐ-TDTTVN ngày 21/4/2025 của Cục trưởng Cục Thể dục thể thao Việt Nam về việc ban hành Quy định thành lập đội thể thao quốc gia',
+    canCu1115: 'Công văn số 1115/HLTTQG-QLHL ngày 26/11/2026 của Trung tâm Huấn luyện thể thao quốc gia về việc các điều kiện đảm bảo khi tiếp nhận VĐV địa phương gửi tập huấn tại Trung tâm Huấn luyện thể thao quốc gia',
+    lienHe: 'ông Phạm Tấn Kiệt, Phó trưởng phòng Quản lý huấn luyện và Công tác chính trị (SĐT: 037.955.0647)',
+    // Hợp đồng lao động
+    khHD: 'HĐ-HLTTQG',
+    hdDaiDien: 'Ông Phạm Thanh Tú', hdChucVu: 'Giám đốc', hdKyTen: 'Phạm Thanh Tú',
+    hdDiaChi: 'Khu phố 33, Phường Linh Xuân, TP. Hồ Chí Minh',
+    hdDienThoai: '028.37245891 – fax: 028.37245890',
+    canCuBLLD: 'Bộ luật Lao động số 45/2019/QH14 có hiệu lực từ ngày 01/01/2021 của Quốc hội nước Cộng hòa xã hội chủ nghĩa Việt Nam',
+    canCuND145: 'Nghị định số 145/2020/NĐ-CP ngày 14/12/2020 của Chính phủ quy định chi tiết và hướng dẫn thi hành một số điều của Bộ luật Lao động về điều kiện lao động và quan hệ lao động',
+    canCuND349: 'Nghị định số 349/2025/NĐ-CP ngày 30/12/2025 của Chính phủ quy định chế độ, chính sách đối với thành viên đội thể thao tham gia tập trung, tập huấn, thi đấu',
+    luongHlvTre: 550000, luongHlvTruongTre: 750000, luongHlvTuyen: 750000, luongHlvTruongTuyen: 1100000, luongVdvTre: 430000, luongVdvTuyen: 550000,
+    ngayApDungTuyen: '15/02/2026',
+    dieuLuatVDV: 'điều 37 Bộ luật Lao động (sửa đổi năm 2012)',
     bans: 'Ban Quản lý cơ sở Đà Lạt\nBan Quản lý cơ sở Cần Thơ\nBan Quản lý cơ sở Mũi Né',
     theme: 'auto'
   };
@@ -42,6 +55,10 @@
         ['phongNN', 'phongNNNgan', 'phongNNTat', 'phongNNNoiNhan'].forEach(function (k) { out[k] = DEFAULT_SETTINGS[k]; });
       }
       if (!s.bans || /Hải Phòng|Vĩnh Long/.test(s.bans)) out.bans = DEFAULT_SETTINGS.bans;
+      // Bộ biểu mẫu 01/12/2026: căn cứ mới
+      if (/18\/QĐ-TDTTVN/.test(s.canCu18 || '')) out.canCu18 = DEFAULT_SETTINGS.canCu18;
+      if (/năm 2026/.test(s.canCu282 || '')) out.canCu282 = DEFAULT_SETTINGS.canCu282;
+      if (s.luu === 'VT, QLHL') out.luu = DEFAULT_SETTINGS.luu;
     }
     return out;
   }
@@ -50,7 +67,7 @@
   const st = {
     settings: mergeSettings(U.store.get('settings', null)),
     work: U.store.get('work', {}),            // dữ liệu đang soạn theo từng biểu mẫu
-    tplId: U.store.get('lastTpl', 'BM_QLHL_02'),
+    tplId: U.store.get('lastTpl', 'M02'),
     clean: U.store.get('clean', true),
     zoom: 'fit',
     customs: U.store.get('customs', []),      // biểu mẫu Word tự thêm (metadata)
@@ -60,6 +77,21 @@
     currentDraftId: null,
     customCache: {}                           // id -> {zip text paragraphs}
   };
+
+  // Chuyển dữ liệu theo mã mẫu cũ (BM.QLHL.xx) sang mã mới (M01–M17) — bộ biểu mẫu 01/12/2026
+  (function migrateIds() {
+    if (U.store.get('idv', 1) >= 3) return;
+    const map = { BM_QLHL_01: 'M01', BM_QLHL_02: 'M02', BM_QLHL_03: 'M03', BM_QLHL_04: 'M04', BM_QLHL_05: 'M05', BM_QLHL_06: 'M06', BM_QLHL_07: 'M13',
+      BM_QLHL_08: 'M09', BM_QLHL_09: 'M09', BM_QLHL_10: 'M10', BM_QLHL_11: 'M07', BM_QLHL_12: 'M16', BM_QLHL_13: 'M12', BM_QLHL_15: 'M11', BM_QLHL_16: 'M14', BM_QLHL_17: 'M17' };
+    const w = {};
+    Object.keys(st.work).forEach(function (k) { const n = map[k] || k; if (!w[n] || k === 'BM_QLHL_09') w[n] = st.work[k]; });
+    st.work = w;
+    st.drafts.forEach(function (x) { if (map[x.tplId]) { x.tplId = map[x.tplId]; x.code = x.tplId; } });
+    st.history.forEach(function (x) { if (map[x.tplId]) x.tplId = map[x.tplId]; });
+    if (map[st.tplId]) st.tplId = map[st.tplId];
+    U.store.set('work', st.work); U.store.set('drafts', st.drafts); U.store.set('history', st.history); U.store.set('lastTpl', st.tplId);
+    U.store.set('idv', 3);
+  })();
 
   function allTemplates() { return BUILTIN.concat(st.customs.map(customToTemplate)); }
   function getTpl(id) { return allTemplates().find(function (t) { return t.id === id; }); }
@@ -1053,7 +1085,11 @@
     { legend: 'Tên các phòng', items: [['phongQLHL', 'Phòng QLHL&CTCT (đầy đủ)'], ['phongQLHLTat', 'Phòng QLHL&CTCT (khối ký)'], ['phongNN', 'Phòng QL Nuôi dưỡng và YHTT (đầy đủ)'], ['phongNNNgan', 'Phòng QL Nuôi dưỡng và YHTT (trong nội dung)'], ['phongNNTat', 'Phòng QL Nuôi dưỡng và YHTT (khối ký)'], ['phongNNNoiNhan', 'Phòng QL Nuôi dưỡng và YHTT (nơi nhận)'], ['phongCTTB', 'Phòng QL Công trình, thiết bị (đầy đủ)'], ['phongCTTBTat', 'Phòng QL Công trình, thiết bị (khối ký)'], ['phongHCTH', 'Phòng HC-TH (đầy đủ)'], ['phongHCTHTat', 'Phòng HC-TH (khối ký)']] },
     { legend: 'Ký hiệu văn bản', items: [['khCV', 'Công văn của Trung tâm'], ['khTTrTT', 'Tờ trình của Trung tâm'], ['khTTrBHL', 'Tờ trình của Ban huấn luyện'], ['khBC', 'Báo cáo của Ban huấn luyện'], ['khBB', 'Biên bản của Phòng']] },
     { legend: 'Nơi nhận — dòng Lưu', items: [['luu', 'Lưu (VD: VT, QLHL)'], ['nguoiSoan', 'Viết tắt tên người soạn (VD: NVA)'], ['soBanLuu', 'Số bản lưu (VD: 02)']] },
-    { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (BM.QLHL.12)', 'textarea']] },
+    { legend: 'Căn cứ pháp lý dùng chung', items: [['canCu18', 'Căn cứ chức năng, nhiệm vụ của Trung tâm (QĐ 1584)', 'textarea'], ['canCu282', 'Căn cứ Quy định thành lập đội thể thao quốc gia (QĐ 282)', 'textarea'], ['canCu1115', 'Căn cứ điều kiện tiếp nhận VĐV địa phương (M15)', 'textarea'], ['lienHe', 'Người liên hệ hỗ trợ địa phương (M15)', 'textarea']] },
+    { legend: 'Hợp đồng lao động — Bên A', items: [['khHD', 'Ký hiệu hợp đồng'], ['hdDaiDien', 'Người đại diện'], ['hdChucVu', 'Chức vụ'], ['hdKyTen', 'Họ tên ký'], ['hdDiaChi', 'Địa chỉ'], ['hdDienThoai', 'Điện thoại']] },
+    { legend: 'Hợp đồng lao động — Căn cứ, mức tiền/ngày (NĐ 349/2025)', items: [['canCuBLLD', 'Căn cứ Bộ luật Lao động', 'textarea'], ['canCuND145', 'Căn cứ Nghị định 145/2020', 'textarea'], ['canCuND349', 'Căn cứ Nghị định 349/2025', 'textarea'],
+      ['luongHlvTre', 'HLV đội trẻ (đồng/ngày)'], ['luongHlvTruongTre', 'HLV trưởng đội trẻ'], ['luongHlvTuyen', 'HLV đội tuyển'], ['luongHlvTruongTuyen', 'HLV trưởng đội tuyển'], ['luongVdvTre', 'VĐV đội trẻ'], ['luongVdvTuyen', 'VĐV đội tuyển'],
+      ['ngayApDungTuyen', 'Ngày áp dụng mức tiền đội tuyển'], ['dieuLuatVDV', 'Điều luật về đơn phương chấm dứt HĐ (HĐ VĐV)']] },
     { legend: 'Danh sách Ban quản lý cơ sở (Đà Lạt, Cần Thơ, Mũi Né)', items: [['bans', 'Mỗi dòng một Ban. Địa điểm khác (Hải Phòng, An Giang…) không thuộc danh sách: người dùng chọn “Địa điểm khác” và tự điền', 'textarea']] },
     { legend: 'Giao diện', items: [['theme', 'Chế độ màu', 'select', [['auto', 'Theo thiết bị'], ['light', 'Sáng'], ['dark', 'Tối']]]] }
   ];
@@ -1112,13 +1148,13 @@
     const S = st.settings;
     dialog('<div class="help"><h3>Hướng dẫn soạn thảo theo SOP – QLHL</h3>' +
       '<div class="sec"><h4>1. Chọn đúng mẫu đơn nghỉ phép</h4><ul>' +
-      '<li><b>BM.QLHL.01</b> – VĐV nghỉ trên 03 ngày: Ban Giám đốc phê duyệt.</li>' +
-      '<li><b>BM.QLHL.02</b> – VĐV nghỉ 01 – 03 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
-      '<li><b>BM.QLHL.03</b> – HLV nghỉ 01 – 02 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
-      '<li><b>BM.QLHL.04</b> – HLV nghỉ từ 03 ngày: Ban Giám đốc phê duyệt.</li>' +
+      '<li><b>M01</b> – VĐV nghỉ hơn 03 ngày: Ban Giám đốc phê duyệt.</li>' +
+      '<li><b>M02</b> – VĐV nghỉ 01 – 03 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
+      '<li><b>M03</b> – HLV nghỉ 01 – 02 ngày: Trưởng phòng QLHL&amp;CTCT phê duyệt.</li>' +
+      '<li><b>M04</b> – HLV nghỉ từ 03 ngày: Ban Giám đốc phê duyệt.</li>' +
       '</ul><p class="muted">Phần mềm tự tính số ngày và gợi ý chuyển đúng mẫu.</p></div>' +
-      '<div class="sec"><h4>2. Đội tập huấn tại Thủ Đức hay tại các Ban</h4><p>Các Ban: Đà Lạt, Cần Thơ, Mũi Né. Đội tại các Ban hoặc địa điểm khác dùng mẫu 07, 09, 11 (đội tại Thủ Đức dùng 06, 08, 10). Bấm nút <b>“Đội tập huấn tại”</b> để chuyển, rồi chọn Ban; nơi khác (Hải Phòng, An Giang…) chọn <b>“Địa điểm khác”</b> và tự điền đơn vị tiếp nhận. Nơi nhận và khối ký tự đổi từ ' + U.esc(S.phongNNNgan) + ' sang đơn vị đã chọn.</p></div>' +
-      '<div class="sec"><h4>3. Số, ký hiệu và bản chính thức</h4><p>Mã BM.QLHL.xx chỉ dùng quản lý trong SOP. Để trống ô <b>Số văn bản</b> cho Văn thư cấp số. Chọn <b>Bản chính thức</b> để tự xoá mã biểu mẫu, các số chỉ dẫn (1), (2)… và trang Lưu ý.</p></div>' +
+      '<div class="sec"><h4>2. Đội tập huấn tại Thủ Đức hay tại các Ban</h4><p>Các Ban: Đà Lạt, Cần Thơ, Mũi Né. Đội tại các Ban hoặc địa điểm khác dùng M13 (giao hữu), M07 (quan sát giải); đội tại Thủ Đức dùng M06, M10. Bấm nút <b>“Đội tập huấn tại”</b> để chuyển, rồi chọn Ban; nơi khác (Hải Phòng, An Giang…) chọn <b>“Địa điểm khác”</b> và tự điền đơn vị tiếp nhận. Nơi nhận và khối ký tự đổi từ ' + U.esc(S.phongNNNgan) + ' sang đơn vị đã chọn.</p></div>' +
+      '<div class="sec"><h4>3. Số, ký hiệu và bản chính thức</h4><p>Mã M01, M02… chỉ dùng quản lý trong SOP. Để trống ô <b>Số văn bản</b> cho Văn thư cấp số. Chọn <b>Bản chính thức</b> để tự xoá mã biểu mẫu, các số chỉ dẫn (1), (2)… và trang Lưu ý.</p></div>' +
       '<div class="sec"><h4>4. Chỗ thiếu thông tin</h4><p>Ô có dấu <span class="req">*</span> là bắt buộc. Chỗ chưa nhập hiển thị “……” và được <mark style="background:#fff176">tô vàng</mark> để bổ sung trước khi trình ký.</p></div>' +
       '<div class="sec"><h4>5. Lưu và chuyển máy</h4><p>Dữ liệu tự lưu trên máy đang dùng. Dùng <b>Lưu nháp</b> (Ctrl+S) để soạn tiếp; dùng <b>Sao lưu / Khôi phục</b> để chuyển giữa máy tính và điện thoại.</p></div>' +
       '<div class="sec"><h4>6. Hỗ trợ</h4><p>Điện thoại: <a href="tel:0379550647"><b>037.955.0647</b></a> · Email: <a href="mailto:kietkhtt@gmail.com"><b>kietkhtt@gmail.com</b></a></p></div></div>',

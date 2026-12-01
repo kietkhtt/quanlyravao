@@ -22,23 +22,25 @@ Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý 
 
 Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 
-## Danh sách biểu mẫu
+## Danh sách biểu mẫu (bộ cập nhật 01/12/2026)
 
 | STT | Mã | Tên |
 |---|---|---|
-| 1 | BM.QLHL.01 | Đơn xin nghỉ phép VĐV (trên 03 ngày) |
-| 2 | BM.QLHL.02 | Đơn xin nghỉ phép VĐV (01 – 03 ngày) |
-| 3 | BM.QLHL.03 | Đơn xin nghỉ phép HLV (01 – 02 ngày) |
-| 4 | BM.QLHL.04 | Đơn xin nghỉ phép HLV (từ 03 ngày) |
-| 5 | BM.QLHL.05 | Công văn phúc đáp địa phương |
-| 6 | BM.QLHL.06/07 | Tờ trình thi đấu giao hữu (Thủ Đức / các Ban) |
-| 7 | BM.QLHL.08/09 | Tờ trình tập luyện ngày Lễ, Chủ nhật (Thủ Đức / các Ban) |
-| 8 | BM.QLHL.10/11 | Tờ trình HLV đi quan sát giải (Thủ Đức / các Ban) |
-| 9 | BM.QLHL.12 | Tờ trình thôi tập huấn gửi Cục TDTT |
-| 10 | BM.QLHL.13 | Công văn thông báo thôi tập huấn gửi Sở |
-| 11 | BM.QLHL.15 | Công văn tập trung (triệu tập) HLV, VĐV |
-| 12 | BM.QLHL.16 | Báo cáo kết quả giải |
-| 13 | BM.QLHL.17 | Biên bản nhắc nhở 17A / 17B |
+| 1 | M01 | Đơn xin nghỉ phép VĐV (hơn 03 ngày) |
+| 2 | M02 | Đơn xin nghỉ phép VĐV (01 – 03 ngày) |
+| 3 | M03 | Đơn xin nghỉ phép HLV (01 – 02 ngày) |
+| 4 | M04 | Đơn xin nghỉ phép HLV (từ 03 ngày) |
+| 5 | M05 | Công văn phúc đáp địa phương |
+| 6 | M06 / M13 | Tờ trình thi đấu giao hữu (Thủ Đức / các Ban) |
+| 7 | M07 / M10 | Tờ trình HLV đi quan sát giải (các Ban / Thủ Đức) |
+| 8 | M09 | Tờ trình tập luyện ngày Lễ, Chủ nhật |
+| 9 | M11 | Công văn thông báo tập trung HLV, VĐV |
+| 10 | M12 | Công văn thông báo thôi tập huấn (gửi Sở) |
+| 11 | M14 | Báo cáo kết quả giải |
+| 12 | M15 | Công văn phúc đáp gửi HLV, VĐV tập huấn |
+| 13 | M16 | Tờ trình thôi tập huấn gửi Cục (mẫu cũ, giữ lại) |
+| 14 | M17 | Biên bản nhắc nhở 17A / 17B (mẫu cũ, giữ lại) |
+| 15 | HĐ-M1 → HĐ-M8 | Hợp đồng lao động HLV (trẻ, trưởng trẻ, trưởng tuyển, tuyển) và VĐV (trẻ, tuyển, dưới 15 tuổi) |
 
 ## Các lỗi của bản cũ đã khắc phục
 
