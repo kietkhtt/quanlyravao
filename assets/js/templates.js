@@ -1095,7 +1095,7 @@
   T.push({
     id: 'QT04', code: 'QT04', category: 'Công trình, thiết bị', target: 'Các phòng, ban', approver: 'Trưởng bộ phận',
     title: 'Phiếu đề nghị điều chuyển tài sản', original: 'forms/qlct-tb/QT04-Phieu-de-nghi-dieu-chuyen-tai-san.docx',
-    description: 'Phòng, ban đề nghị Phòng Quản lý Công trình, thiết bị điều chuyển tài sản.',
+    description: 'Mẫu QLCT,TB.QT04 — phòng, ban đề nghị Phòng Quản lý Công trình, thiết bị điều chuyển tài sản.',
     fields: [
       { key: 'phong', label: 'Phòng/Ban đề nghị (VD: Quản lý huấn luyện và Công tác chính trị)', type: 'text', required: true },
       { key: 'ds', label: 'Tài sản cần điều chuyển', type: 'people', required: true, columns: [
@@ -1123,15 +1123,23 @@
         P(['Yêu cầu về thời gian hoàn thành: ', Fd(d.thoi_han, '……………………'), '.']),
         M.sign([[cell('TRƯỞNG BỘ PHẬN', d.truong_bp || ' '), cell('NGƯỜI ĐỀ NGHỊ', d.nguoi_de_nghi || ' ')]])
       ];
-      return { header: { left: orgTTPhong(S, ph), date: placeDate(d, S) }, blocks: blocks, notes: [] };
+      return { formLabel: 'Mẫu QLCT,TB.QT04', header: { left: orgTTPhong(S, ph), date: placeDate(d, S) }, blocks: blocks, notes: [] };
     }
   });
+
+  // Tổng số lượng bằng chữ, VD: "Năm (05) cái" (ghi kèm đơn vị khi các dòng cùng ĐVT)
+  function slBangChu(list) {
+    const n = list.reduce(function (a, r) { return a + (Number(String(r.sl || '').replace(',', '.')) || 0); }, 0);
+    if (!n || n !== Math.floor(n)) return '';
+    const units = Array.from(new Set(list.filter(function (r) { return r.sl; }).map(function (r) { return String(r.dvt || '').trim().toLowerCase(); })));
+    return soThanhChu(n).replace(/ đồng$/, '') + ' (' + U.num2(n) + ')' + (units.length === 1 && units[0] ? ' ' + units[0] : '');
+  }
 
   /* QT05 — Biên bản điều chuyển tài sản */
   T.push({
     id: 'QT05', code: 'QT05', category: 'Công trình, thiết bị', target: 'Phòng QLCT,TB', approver: 'Bên giao, bên nhận, Phòng QLCT,TB',
     title: 'Biên bản điều chuyển tài sản', original: 'forms/qlct-tb/QT05-Bien-ban-dieu-chuyen-tai-san.docx',
-    description: 'Phòng Quản lý Công trình, thiết bị lập biên bản điều chuyển vật tư, thiết bị giữa các đơn vị.',
+    description: 'Mẫu QLCT,TB.QT05 — Phòng Quản lý Công trình, thiết bị lập biên bản điều chuyển vật tư, thiết bị giữa các đơn vị; tự cộng số lượng và ghi bằng chữ.',
     fields: [
       { group: 'Bên giao' },
       { key: 'ben_giao', label: 'Đơn vị giao', type: 'text', required: true },
@@ -1149,7 +1157,7 @@
         { key: 'bao_hanh', label: 'Bảo hành', type: 'text', w: 15 },
         { key: 'ghi_chu', label: 'Ghi chú', type: 'text', w: 15 }
       ] },
-      { key: 'bang_chu', label: 'Bằng chữ (tổng cộng)', type: 'text', placeholder: 'VD: Năm (05) cái' },
+      { key: 'bang_chu', label: 'Bằng chữ (tổng số lượng)', type: 'text', placeholder: 'Tự động theo dòng Tổng cộng', auto: function (d) { return slBangChu(people(d)); } },
       { key: 'yeu_cau', label: 'Các yêu cầu về thiết bị (mỗi dòng một ý)', type: 'textarea', default: 'Thiết bị đảm bảo' },
       { key: 'tinh_trang_bg', label: 'Tình trạng bàn giao, nghiệm thu', type: 'text', default: 'Thiết bị đáp ứng các yêu cầu trên' },
       { key: 'so_ban', label: 'Số bản lập', type: 'text', default: '04', half: true },
@@ -1174,7 +1182,7 @@
             widths: [7, 21, 18, 8, 7, 17, 11, 11], align: ['center', 'left', 'left', 'center', 'center', 'left', 'center', 'left'], size: 11,
             rows: (list.length ? list.map(function (r, i) { return [String(i + 1), r.ten || '', r.ma_so || '', r.dvt || '', r.sl || '', r.tinh_trang || '', r.bao_hanh || '', r.ghi_chu || '']; }) : emptyRows(5, 8))
               .concat([['', [{ text: 'TỔNG CỘNG', b: true }], '', '', [{ text: tongSL ? String(tongSL) : '', b: true }], '', '', '']]) }),
-          P(['Bằng chữ: ', F(d.bang_chu, '…………………………………………………')]),
+          P(['Bằng chữ: ', F(d.bang_chu, '…………………………………………………'), d.bang_chu ? '.' : '']),
           P(['- Các yêu cầu về thiết bị:'], { after: 2 })
         ]);
       yc.forEach(function (s) { blocks.push(P(['+ ' + s + ';'], { after: 2 })); });
@@ -1184,7 +1192,7 @@
         P(['Biên bản điều chuyển vật tư, thiết bị được lập thành ', F(d.so_ban, '04'), ' bản có giá trị như nhau.']),
         M.sign([[cell('BÊN GIAO'), cell('BÊN NHẬN BÀN GIAO'), cell(S.phongCTTBTat)]])
       );
-      return { header: { left: orgTTPhong(S, 'PHÒNG QUẢN LÝ CT, TB'), date: placeDate(d, S) }, blocks: blocks, notes: [] };
+      return { formLabel: 'Mẫu QLCT,TB.QT05', header: { left: orgTTPhong(S, 'PHÒNG QUẢN LÝ CT, TB'), date: placeDate(d, S) }, blocks: blocks, notes: [] };
     }
   });
 
