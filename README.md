@@ -9,14 +9,15 @@ Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý 
 ## Cách dùng
 
 1. Mở `index.html` (hoặc đường dẫn đã triển khai).
-2. **Soạn thảo**: chọn biểu mẫu → nhập thông tin → xem trước → **Xuất Word** hoặc **In / PDF**.
+2. **Biểu mẫu**: bấm “Soạn” ở mẫu cần dùng (mở màn hình soạn thảo; nút “← Danh mục biểu mẫu” để quay lại) → nhập thông tin → xem trước → **Xuất Word** hoặc **In / PDF**.
 3. Ô bắt buộc có dấu `*`. Nếu còn thiếu, chỗ thiếu được tô vàng trên văn bản và phần mềm hỏi lại trước khi xuất.
 4. **Bản chính thức** (mặc định): tự xoá mã BM.QLHL.xx, các số chỉ dẫn (1), (2) và trang Lưu ý. Bỏ chọn để có **bản hướng dẫn**.
 5. **Lưu nháp** (Ctrl+S): lưu để soạn tiếp. Dữ liệu đang nhập cũng được tự lưu.
 6. **Sao lưu / Khôi phục** (tab Bản nháp): chuyển dữ liệu giữa laptop và điện thoại.
 7. **Cài đặt**: người ký, tên phòng, ký hiệu văn bản, căn cứ pháp lý, danh sách các Ban.
 8. **Biểu mẫu → Tải lên file Word**: chọn hoặc kéo-thả **một hay nhiều** file .docx cùng lúc. File có trường dạng `{ho_ten}`, `{doi_tuyen}` thì phần mềm tự tạo ô nhập; file không có trường vẫn lưu để tải về dùng.
-9. **Hợp đồng lao động hàng loạt**: chọn mẫu Hợp đồng → “Tạo hàng loạt từ Excel” → tải file Excel mẫu, điền danh sách → tải lên → nhận file .zip (mỗi người 1 hợp đồng, tự chọn đúng mẫu HĐ-M1…M8, kèm bảng kết quả).
+9. **Hợp đồng lao động hàng loạt**: chọn mẫu Hợp đồng → “Tạo hàng loạt từ Excel” → (tuỳ chọn) tải Quyết định tập huấn PDF/ảnh để tự điền số QĐ, ngày, đội, thời gian và tải Excel có sẵn danh sách theo QĐ → tải file Excel mẫu, điền danh sách → tải lên → nhận file .zip (mỗi người 1 hợp đồng, tự chọn đúng mẫu HĐ-M1…M8, kèm bảng kết quả).
+9b. **Số hợp đồng** tự đánh theo **Số QĐ.STT** (VD QĐ 245: người thứ 1 → 245.1 … người thứ 10 → 245.10). Hợp đồng lẻ: nhập “STT trong danh sách QĐ”.
 9a. Số Quyết định chỉ cần nhập phần số (VD `125`), ký hiệu `/QĐ-TDTTVN` có sẵn.
 10. Đội tập huấn tại các Ban (Đà Lạt, Cần Thơ, Mũi Né): chọn trong danh sách; nơi khác chọn “Địa điểm khác” và tự điền.
 10a. **Mọi văn bản bắt buộc nhập Người soạn văn bản** (kể cả hợp đồng hàng loạt, biểu mẫu Word tự thêm); chưa nhập thì không xuất Word, không in, không lưu nháp được. Văn bản Trung tâm gửi đi có tên viết tắt ở dòng “Lưu”.

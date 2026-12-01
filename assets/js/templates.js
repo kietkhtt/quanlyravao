@@ -1357,7 +1357,10 @@
     );
     if (!o.u15) fields.push({ key: 'dien_thoai', label: 'Điện thoại liên lạc', type: 'text', required: true });
     if (isH) fields.push({ key: 'cong_viec', label: 'Công việc phải làm', type: 'text', auto: function (d) { return 'Huấn luyện đội tuyển ' + (d.doi_tuyen || '…') + (tre ? ' trẻ' : '') + ' quốc gia'; } });
-    fields.push({ group: 'Ký hợp đồng' }, fSo, fNgay('Ngày ký hợp đồng'));
+    fields.push({ group: 'Ký hợp đồng' },
+      { key: 'stt_ds', label: 'STT trong danh sách QĐ', type: 'text', half: true, placeholder: 'VD: 1', help: 'Dùng để tự đánh số hợp đồng: Số QĐ.STT.' },
+      { key: 'so_vb', label: 'Số hợp đồng', type: 'text', half: true, placeholder: 'Tự động: Số QĐ.STT', auto: function (d) { const q = String(d.so_qd || '').replace(/\/.*$/, '').trim(); const n = String(d.stt_ds || '').trim(); return q && n ? q + '.' + n : ''; } },
+      fNgay('Ngày ký hợp đồng'));
 
     T.push({
       id: o.id, code: o.code, category: 'Hợp đồng lao động', target: 'Phòng QLHL&CTCT', approver: 'Giám đốc ký',

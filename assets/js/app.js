@@ -1513,7 +1513,8 @@
 
   /* ================= ĐIỀU HƯỚNG ================= */
   function selectTab(name) {
-    $$('.tabs [role=tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === name ? 'true' : 'false'); });
+    const tabName = name === 'draft' ? 'forms' : name; // màn hình soạn thảo thuộc mục Biểu mẫu
+    $$('.tabs [role=tab]').forEach(function (b) { b.setAttribute('aria-selected', b.dataset.tab === tabName ? 'true' : 'false'); });
     $$('.view').forEach(function (v) { v.hidden = v.id !== 'view-' + name; });
     if (name === 'forms') renderFormsView();
     if (name === 'contacts') renderContacts();
@@ -1540,6 +1541,7 @@
   /* ================= GẮN SỰ KIỆN ================= */
   function bind() {
     $$('.tabs [role=tab]').forEach(function (b) { b.addEventListener('click', function () { selectTab(b.dataset.tab); }); });
+    $('#btn-back-forms').addEventListener('click', function () { selectTab('forms'); });
     $$('.mobile-switch button').forEach(function (b) { b.addEventListener('click', function () { showPane(b.dataset.pane); }); });
 
     $('#tpl-btn').addEventListener('click', function () { openPicker($('#tpl-pop').hidden); });
@@ -1743,7 +1745,7 @@
     renderFormsView();
     renderDraftsView();
     const h = (location.hash || '').slice(1);
-    if (['forms', 'contacts', 'drafts', 'settings'].indexOf(h) >= 0) selectTab(h);
+    selectTab(['draft', 'forms', 'contacts', 'drafts', 'settings'].indexOf(h) >= 0 ? h : 'forms');
     loadCentral();
     setTimeout(flushStats, 3000);
     if (!window.docx) toast('Không tải được thư viện xuất Word. Kiểm tra thư mục vendor/.', true);

@@ -13,6 +13,7 @@
     { key: 'doi_tuyen', header: 'Đội tuyển\n(môn)', w: 16, req: true, note: 'VD: Cử tạ, Bơi lội. Không ghi chữ “trẻ”.' },
     { key: 'ho_ten', header: 'Họ và tên', w: 24, req: true },
     { key: 'ngay_sinh', header: 'Ngày sinh\n(dd/mm/yyyy)', w: 13, type: 'date', req: true },
+    { key: 'nam_sinh', header: 'Năm sinh\n(theo QĐ)', w: 10, note: 'Tự điền khi lập danh sách từ Quyết định. Dùng để chọn mẫu HĐ khi chưa có ngày sinh đầy đủ (vẫn cần bổ sung ngày sinh).' },
     { key: 'quoc_tich', header: 'Quốc tịch', w: 11, note: 'Để trống = Việt Nam.' },
     { key: 'dan_toc', header: 'Dân tộc', w: 9, note: 'Để trống = Kinh.' },
     { key: 'trinh_do', header: 'Trình độ bằng cấp\n(HLV)', w: 22, note: 'Chỉ dùng cho HLV.' },
@@ -30,15 +31,17 @@
     { key: 'tu_ngay', header: 'HĐ từ ngày\n(dd/mm/yyyy)', w: 13, type: 'date' },
     { key: 'den_ngay', header: 'HĐ đến hết ngày\n(dd/mm/yyyy)', w: 14, type: 'date' },
     { key: 'ngay_vb', header: 'Ngày ký HĐ\n(dd/mm/yyyy)', w: 13, type: 'date' },
-    { key: 'so_vb', header: 'Số HĐ\n(nếu đã có)', w: 10 },
+    { key: 'so_vb', header: 'Số HĐ\n(để trống = Số QĐ.STT)', w: 12, note: 'Để trống: phần mềm tự đánh số theo Số QĐ.STT, VD QĐ 245, STT 1 → 245.1.' },
     { key: 'muc_luong', header: 'Mức tiền/ngày\n(để trống = theo Cài đặt)', w: 15 }
   ];
-  const COMMON = ['so_qd', 'ngay_qd', 'tu_ngay', 'den_ngay', 'ngay_vb'];
+  const COMMON = ['so_qd', 'ngay_qd', 'tu_ngay', 'den_ngay', 'ngay_vb', 'doi_tuyen', 'cap_doi'];
+  // Số hợp đồng tự động: <Số QĐ>.<STT trong danh sách>  (VD QĐ 245, người thứ 1 -> 245.1)
+  function autoSoHD(soQd, stt) { const q = String(soQd || '').replace(/\/.*$/, '').trim(); return q && stt ? q + '.' + stt : ''; }
 
   function foldH(s) { return U.fold(String(s || '').split('\n')[0]).replace(/[^a-z0-9]/g, ''); }
 
   /* ---------- File Excel mẫu ---------- */
-  B_downloadTemplate = function () {
+  B_downloadTemplate = function (prefill, fileName) {
     const head = COLS.map(function (c) { return c.header; });
     const guide = [['HƯỚNG DẪN ĐIỀN DANH SÁCH HỢP ĐỒNG LAO ĐỘNG'], [''],
       ['1. Điền mỗi người một dòng ở trang “Danh sách”, bắt đầu từ dòng 2. Không đổi tên, thứ tự các cột.'],
@@ -49,17 +52,17 @@
       ['    HLV đội trẻ → HĐ-M1; HLV trưởng đội trẻ → HĐ-M2; HLV trưởng đội tuyển → HĐ-M3; HLV đội tuyển → HĐ-M4'],
       ['    VĐV đội trẻ (từ đủ 15 tuổi) → HĐ-M5; VĐV đội tuyển dưới 15 tuổi → HĐ-M6; VĐV đội tuyển (từ đủ 15 tuổi) → HĐ-M7; VĐV đội trẻ dưới 15 tuổi → HĐ-M8'],
       ['    (Tuổi tính tại ngày ký hợp đồng.)'],
-      ['6. Lưu file dạng .xlsx rồi tải lên phần mềm: Soạn thảo → chọn mẫu Hợp đồng lao động → “Tạo hàng loạt từ Excel”.'],
+      ['6. Lưu file dạng .xlsx rồi tải lên phần mềm: Biểu mẫu → bấm “Soạn” ở một mẫu Hợp đồng lao động → “Tạo hàng loạt từ Excel”. Có thể tải Quyết định tập huấn lên để tự điền số QĐ, ngày, đội, thời gian và lập sẵn danh sách. Số HĐ tự đánh theo Số QĐ.STT (VD 245.1).'],
       [''], ['STT', 'Cột', 'Bắt buộc', 'Ghi chú']]
       .concat(COLS.map(function (c, i) { return [String(i + 1), c.header.replace(/\n/g, ' '), c.req ? '(*)' : '', c.note || '']; }))
       .concat([[''], ['VÍ DỤ (không dán vào trang Danh sách nếu không dùng):'], head.map(function (h) { return h.replace(/\n/g, ' '); }),
-        ['1', '', 'HLV', 'Tuyển', 'x', 'Cử tạ', 'Nguyễn Văn A', '15/03/1985', 'Việt Nam', 'Kinh', 'Cử nhân Giáo dục thể chất', '', 'Phường Linh Xuân, TP. Hồ Chí Minh', 'Phường Linh Xuân, TP. Hồ Chí Minh', '079085000000', '10/01/2022', 'Bộ Công an', '0900000000', '', '', '125', '15/01/2026', '01/01/2026', '31/12/2026', '01/12/2026', '', ''],
-        ['2', '', 'VĐV', 'Trẻ', '', 'Bơi lội', 'Trần Thị B', '10/05/2012', '', '', '', '', 'Phường 1, tỉnh Đồng Tháp', 'Phường Linh Xuân, TP. Hồ Chí Minh', '087212000000', '20/06/2024', '', '', 'Trần Văn C', 'Cha', '', '', '', '', '', '', '']]);
+        ['1', '', 'HLV', 'Tuyển', 'x', 'Cử tạ', 'Nguyễn Văn A', '15/03/1985', '1985', 'Việt Nam', 'Kinh', 'Cử nhân Giáo dục thể chất', '', 'Phường Linh Xuân, TP. Hồ Chí Minh', 'Phường Linh Xuân, TP. Hồ Chí Minh', '079085000000', '10/01/2022', 'Bộ Công an', '0900000000', '', '', '125', '15/01/2026', '01/01/2026', '31/12/2026', '01/12/2026', '', ''],
+        ['2', '', 'VĐV', 'Trẻ', '', 'Bơi lội', 'Trần Thị B', '10/05/2012', '2012', '', '', '', '', 'Phường 1, tỉnh Đồng Tháp', 'Phường Linh Xuân, TP. Hồ Chí Minh', '087212000000', '20/06/2024', '', '', 'Trần Văn C', 'Cha', '', '', '', '', '', '', '']]);
     const blob = X.write([
-      { name: 'Danh sách', rows: [head.map(function (h, i) { return COLS[i].req ? h.replace(/\n|$/, ' (*)\n').trim() : h; })], widths: COLS.map(function (c) { return c.w; }), header: true, freeze: true, grid: true, blankRows: 50 },
+      { name: 'Danh sách', rows: [head.map(function (h, i) { return COLS[i].req ? h.replace(/\n|$/, ' (*)\n').trim() : h; })].concat(prefill || []), widths: COLS.map(function (c) { return c.w; }), header: true, freeze: true, grid: true, blankRows: 50 },
       { name: 'Hướng dẫn', rows: guide, widths: [8, 48, 10, 70], boldRows: [0, 12, 12 + COLS.length + 2] }
     ]);
-    U.download(blob, 'Mau danh sach Hop dong lao dong.xlsx');
+    U.download(blob, fileName || 'Mau danh sach Hop dong lao dong.xlsx');
   };
 
   /* ---------- Đọc file ---------- */
@@ -130,9 +133,46 @@
       const truong = /^(x|co|có|1|true|yes|truong)$/.test(U.fold(rec.hlv_truong)) || /truong/.test(U.fold(rec.hlv_truong));
       return { id: tre ? (truong ? 'HD2' : 'HD1') : (truong ? 'HD3' : 'HD4') };
     }
-    const age = ageAt(rec.ngay_sinh, rec.ngay_vb);
+    let age = ageAt(rec.ngay_sinh, rec.ngay_vb);
+    if (age == null && /^(19|20)\d\d$/.test(String(rec.nam_sinh || '').trim())) {
+      const y = (U.parseISO(rec.ngay_vb) || new Date()).getFullYear() - (+rec.nam_sinh);
+      if (y >= 16) age = y; else if (y <= 14) age = y; // đúng 15 theo năm: chưa chắc, cần ngày sinh
+    }
     if (age == null) return { err: 'Thiếu “Ngày sinh” để xác định VĐV dưới/trên 15 tuổi' };
     return { id: tre ? (age < 15 ? 'HD8' : 'HD5') : (age < 15 ? 'HD6' : 'HD7') };
+  }
+
+  /* ---------- Đọc Quyết định tập huấn để điền chung + lập sẵn danh sách ---------- */
+  async function readQD(file, body) {
+    const st = body.querySelector('#b-qd-status');
+    const say = function (m) { st.textContent = m; };
+    if (!window.QLHL_QD) { say('Chưa tải được bộ đọc Quyết định.'); return; }
+    let res;
+    try { res = await window.QLHL_QD.readFile(file, say); } catch (e) { say('Không đọc được file: ' + e.message); return; }
+    const info = window.QLHL_QD.parse(res.text);
+    const set = function (k, v) { const el = body.querySelector('#b-' + k); if (el && v) el.value = v; };
+    set('so_qd', info.so_qd); set('ngay_qd', info.ngay_qd); set('tu_ngay', info.tu_ngay); set('den_ngay', info.den_ngay); set('doi_tuyen', info.doi_tuyen);
+    if (info.doi_tuyen) set('cap_doi', info.tre ? 'Trẻ' : 'Tuyển');
+    const ppl = info.people || [];
+    const miss = ['so_qd', 'ngay_qd', 'tu_ngay', 'den_ngay', 'doi_tuyen'].filter(function (k) { return !info[k]; });
+    st.innerHTML = 'Đã đọc: Số QĐ <b>' + U.esc(info.so_qd || '?') + '</b>, ngày ' + U.esc(info.ngay_qd ? U.fmtShort(info.ngay_qd) : '?') + ', đội ' + U.esc(info.doi_tuyen || '?') + ', ' + ppl.length + ' người.' +
+      (miss.length ? ' <span style="color:var(--warn)">Chưa đọc được một số mục — kiểm tra, nhập tay ở ô bên dưới.</span>' : ' Kiểm tra lại các ô bên dưới.') +
+      (res.thumb ? '<details style="margin-top:4px"><summary style="cursor:pointer">Xem phần đầu Quyết định</summary><img src="' + res.thumb + '" alt="" style="width:100%;border:1px solid var(--line);border-radius:6px;background:#fff"></details>' : '') +
+      (ppl.length ? '<div style="margin-top:6px"><button type="button" class="btn sm primary" id="b-tpl-qd">Tải Excel có sẵn danh sách ' + ppl.length + ' người theo QĐ</button> — bổ sung ngày sinh, CCCD, địa chỉ… rồi tải lên ở bước 3.</div>' : '');
+    const btn = body.querySelector('#b-tpl-qd');
+    if (btn) btn.addEventListener('click', function () {
+      const v = function (k) { const el = body.querySelector('#b-' + k); return el ? el.value : ''; };
+      const fd = function (iso) { return U.parseISO(iso) ? U.fmtShort(iso) : ''; };
+      const cap = v('cap_doi') || (info.tre ? 'Trẻ' : 'Tuyển');
+      const rows = ppl.map(function (p, i) {
+        const cd = String(p.chuc_danh || '');
+        const isH = /hlv|huấn luyện/i.test(cd);
+        const rec = { stt: String(i + 1), mau: '', vai_tro: isH ? 'HLV' : 'VĐV', cap_doi: cap, hlv_truong: isH && /trưởng/i.test(cd) ? 'x' : '', doi_tuyen: v('doi_tuyen'), ho_ten: p.ho_ten || '', nam_sinh: p.nam_sinh || '',
+          so_qd: v('so_qd'), ngay_qd: fd(v('ngay_qd')), tu_ngay: fd(v('tu_ngay')), den_ngay: fd(v('den_ngay')), ngay_vb: fd(v('ngay_vb')), so_vb: autoSoHD(v('so_qd'), i + 1) };
+        return COLS.map(function (c) { return rec[c.key] || ''; });
+      });
+      B_downloadTemplate(rows, 'Danh sach Hop dong theo QD ' + (v('so_qd') || '') + '.xlsx');
+    });
   }
 
   /* ---------- Hộp thoại ---------- */
@@ -144,9 +184,14 @@
       '<div><label class="lbl" for="b-ngay_qd">Ngày QĐ tập huấn</label><input type="date" id="b-ngay_qd" value="' + U.esc(cur.ngay_qd || '') + '"></div>' +
       '<div><label class="lbl" for="b-tu_ngay">HĐ từ ngày</label><input type="date" id="b-tu_ngay" value="' + U.esc(cur.tu_ngay || '') + '"></div>' +
       '<div><label class="lbl" for="b-den_ngay">HĐ đến hết ngày</label><input type="date" id="b-den_ngay" value="' + U.esc(cur.den_ngay || '') + '"></div>' +
-      '<div><label class="lbl" for="b-ngay_vb">Ngày ký HĐ</label><input type="date" id="b-ngay_vb" value="' + U.esc(cur.ngay_vb || U.todayISO()) + '"></div></div>';
+      '<div><label class="lbl" for="b-ngay_vb">Ngày ký HĐ</label><input type="date" id="b-ngay_vb" value="' + U.esc(cur.ngay_vb || U.todayISO()) + '"></div>' +
+      '<div><label class="lbl" for="b-doi_tuyen">Đội tuyển (chung)</label><input type="text" id="b-doi_tuyen" list="dl-team" value="' + U.esc(cur.doi_tuyen || '') + '" placeholder="VD: Boxing nữ"></div>' +
+      '<div><label class="lbl" for="b-cap_doi">Cấp đội (chung)</label><select id="b-cap_doi"><option value="">— theo từng dòng Excel —</option><option value="Tuyển">Đội tuyển</option><option value="Trẻ">Đội tuyển trẻ</option></select></div></div>' +
+      '<p class="help" style="margin:4px 0 0">Số HĐ tự đánh theo <b>Số QĐ.STT</b> (VD QĐ 245: người thứ 1 → 245.1, người thứ 10 → 245.10), trừ dòng Excel đã ghi sẵn Số HĐ.</p>';
     const r = await A.dialog('<h3>Tạo hợp đồng lao động hàng loạt từ Excel</h3>' +
-      '<ol style="margin:0;padding-left:18px;display:grid;gap:4px"><li><button type="button" class="btn sm" id="b-tpl">Tải file Excel mẫu</button> rồi điền danh sách (mỗi người một dòng).</li>' +
+      '<ol style="margin:0;padding-left:18px;display:grid;gap:4px">' +
+      '<li><b>Tải Quyết định tập huấn</b> (PDF hoặc ảnh) để tự điền số, ngày QĐ, đội tuyển, thời gian và danh sách — không bắt buộc:<input type="file" id="b-qd" accept=".pdf,image/*" style="margin-top:4px"><div id="b-qd-status" class="help"></div></li>' +
+      '<li><button type="button" class="btn sm" id="b-tpl">Tải file Excel mẫu</button> rồi điền danh sách (mỗi người một dòng).</li>' +
       '<li>Chọn file đã điền (.xlsx):<input type="file" id="b-file" accept=".xlsx,.csv" style="margin-top:4px"></li>' +
       '<li>Thông tin chung (dùng khi ô tương ứng trong Excel để trống):</li></ol>' + commonHtml +
       '<div><label class="lbl" for="b-soan">Người soạn văn bản (họ và tên) <b style="color:var(--danger,#b00020)">*</b></label><input type="text" id="b-soan" list="dl-soan" placeholder="VD: Phạm Ngọc Thắng" value="' + U.esc(cur.nguoi_soan || '') + '"></div>' +
@@ -155,6 +200,7 @@
       [{ label: 'Huỷ', value: 'cancel' }, { label: 'Kiểm tra & xuất', value: 'ok', primary: true }],
       function (body) {
         body.querySelector('#b-tpl').addEventListener('click', function () { B_downloadTemplate(); });
+        body.querySelector('#b-qd').addEventListener('change', function (e) { const f = e.target.files[0]; if (f) readQD(f, body); });
       });
     if (r !== 'ok') return;
     const file = document.getElementById('b-file').files[0];
@@ -169,8 +215,9 @@
     if (!recs.length) { A.toast('File không có dòng dữ liệu nào (cần ít nhất cột “Họ và tên”).', true); return; }
 
     // Lập kế hoạch + kiểm tra
-    const plan = recs.map(function (rec) {
+    const plan = recs.map(function (rec, idx) {
       COMMON.forEach(function (k) { if (!rec[k] && common[k]) rec[k] = common[k]; });
+      if (!rec.so_vb) rec.so_vb = autoSoHD(rec.so_qd, parseInt(rec.stt, 10) || idx + 1);
       rec.nguoi_soan = soan;
       const pick = pickTemplate(rec);
       const item = { rec: rec, id: pick.id, err: pick.err, warns: [] };
@@ -186,9 +233,9 @@
       return item;
     });
     const okN = plan.filter(function (p) { return p.id; }).length;
-    const table = '<div class="tbl-wrap" style="max-height:300px"><table class="list"><thead><tr><th>Dòng</th><th>Họ và tên</th><th>Mẫu</th><th>Ghi chú</th></tr></thead><tbody>' +
+    const table = '<div class="tbl-wrap" style="max-height:300px"><table class="list"><thead><tr><th>Dòng</th><th>Họ và tên</th><th>Số HĐ</th><th>Mẫu</th><th>Ghi chú</th></tr></thead><tbody>' +
       plan.map(function (p) {
-        return '<tr><td class="n">' + p.rec._row + '</td><td>' + U.esc(p.rec.ho_ten || '—') + '</td><td>' + (p.t ? '<span class="badge">' + U.esc(p.t.code) + '</span>' : '—') + '</td><td>' +
+        return '<tr><td class="n">' + p.rec._row + '</td><td>' + U.esc(p.rec.ho_ten || '—') + '</td><td>' + U.esc(p.rec.so_vb || '—') + '</td><td>' + (p.t ? '<span class="badge">' + U.esc(p.t.code) + '</span>' : '—') + '</td><td>' +
           (p.err ? '<span style="color:var(--err)">' + U.esc(p.err) + ' — không tạo</span>' : (p.warns.length ? '<span style="color:var(--warn)">' + U.esc(p.warns.join('; ')) + '</span>' : '<span style="color:var(--ok)">Đủ thông tin</span>')) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
     const r2 = await A.dialog('<h3>Kết quả kiểm tra: ' + recs.length + ' dòng</h3><p>Sẽ tạo <b>' + okN + '</b> hợp đồng' + (okN < recs.length ? ', bỏ qua ' + (recs.length - okN) + ' dòng lỗi' : '') + '. Chỗ thiếu sẽ để “……” và tô vàng.</p>' + table,

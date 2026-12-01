@@ -33,8 +33,7 @@
       </div>
     </div>
     <nav class="tabs" role="tablist" aria-label="Chức năng">
-      <button role="tab" data-tab="draft" aria-selected="true">Soạn thảo</button>
-      <button role="tab" data-tab="forms">Biểu mẫu <span class="pill" id="cnt-forms">0</span></button>
+      <button role="tab" data-tab="forms" aria-selected="true">Biểu mẫu <span class="pill" id="cnt-forms">0</span></button>
       <button role="tab" data-tab="contacts">Danh bạ</button>
       <button role="tab" data-tab="drafts">Bản nháp &amp; Lịch sử <span class="pill" id="cnt-drafts">0</span></button>
       <button role="tab" data-tab="settings">Cài đặt</button>
@@ -43,13 +42,14 @@
 
   <main id="main">
     <!-- ============ SOẠN THẢO ============ -->
-    <section class="view" id="view-draft" role="tabpanel">
+    <section class="view" id="view-draft" role="tabpanel" hidden>
       <div class="mobile-switch" role="group" aria-label="Chế độ hiển thị">
         <button data-pane="form" class="on">Nhập liệu</button>
         <button data-pane="preview">Xem trước</button>
       </div>
       <div class="workspace">
         <aside class="pane pane-form" id="pane-form">
+          <button type="button" class="btn ghost sm back-btn" id="btn-back-forms">← Danh mục biểu mẫu</button>
           <div class="picker">
             <label for="tpl-search" class="lbl">Biểu mẫu</label>
             <div class="combo">

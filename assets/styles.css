@@ -348,3 +348,6 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .admin-bar.locked { background: var(--info-soft); }
 .admin-bar.on { background: var(--warn-soft); border-color: var(--warn); }
 .settings [disabled] { opacity: .75; cursor: not-allowed; background: var(--bg); }
+
+/* Nút quay lại danh mục biểu mẫu (màn hình soạn thảo) */
+.back-btn { margin: 0 0 10px; font-weight: 600; }
