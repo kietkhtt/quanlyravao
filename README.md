@@ -1,6 +1,6 @@
 # Hỗ trợ soạn thảo văn bản — Phòng QLHL&CTCT (phiên bản 2)
 
-Phần mềm soạn văn bản theo 16 biểu mẫu SOP của Phòng Quản lý huấn luyện và Công tác chính trị, Trung tâm Huấn luyện thể thao quốc gia. Văn bản trình bày theo Nghị định 30/2020/NĐ-CP.
+Phần mềm soạn văn bản theo 27 biểu mẫu SOP (M01–M27) của Phòng Quản lý huấn luyện và Công tác chính trị, Trung tâm Huấn luyện thể thao quốc gia. Văn bản trình bày theo Nghị định 30/2020/NĐ-CP.
 
 - Chạy hoàn toàn trên trình duyệt (máy tính, iPhone, Android). Không cần máy chủ, không cần cài đặt.
 - File Word (.docx) được tạo ngay trên máy. Dữ liệu cá nhân của HLV, VĐV không gửi lên mạng.
@@ -45,6 +45,13 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 | 13 | M15 | Tờ trình thôi tập huấn gửi Cục (mẫu cũ, giữ lại) |
 | 14 | M16 | Biên bản nhắc nhở 17A / 17B (mẫu cũ, giữ lại) |
 | 15 | QT01 → QT05 | Phòng QLCT,TB: Giấy đề xuất, Bảng dự trù kinh phí, Biên bản giao nhận TSCĐ, Phiếu đề nghị điều chuyển tài sản, Biên bản điều chuyển tài sản (kèm file Word gốc trong `forms/qlct-tb/`) |
+| 17 | M17 | Bảng xác nhận hưởng lương ngân sách và tham gia bảo hiểm (khổ ngang) |
+| 18 | M18 | Tờ khai thông tin cá nhân (mỗi người 1 tờ, có ô ảnh 3x4) |
+| 19 | M19 / M26 | Tờ trình tiếp nhận VĐV địa phương gửi tập huấn (các Ban / Thủ Đức) |
+| 20 | M20 / M21 | Tờ trình đề xuất danh sách tập huấn (gửi Trung tâm / gửi Cục), kèm Phụ lục khổ ngang |
+| 21 | M22 / M23 | Kế hoạch tham dự giải (Thủ Đức / các Ban) |
+| 22 | M24 / M25 | Tờ trình nghỉ Lễ, Tết (các Ban / Thủ Đức), kèm danh sách |
+| 23 | M27 | Báo cáo tổng kết công tác huấn luyện năm của Ban huấn luyện (8 bảng) |
 | 16 | HĐ-M1 → HĐ-M8 | Hợp đồng lao động HLV (trẻ, trưởng trẻ, trưởng tuyển, tuyển) và VĐV (trẻ, tuyển, dưới 15 tuổi) |
 
 ## Các lỗi của bản cũ đã khắc phục
@@ -80,6 +87,12 @@ Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc �
 - Khối ký luôn đi cùng “Trân trọng” và dòng nội dung cuối, không đứng một mình ở trang sau.
 - Nếu trang cuối chỉ còn ít nội dung, phần mềm tự giảm nhẹ khoảng cách đoạn và giãn dòng (vẫn trong giới hạn NĐ 30: cách dòng từ đơn đến 1,5) để gọn trang. File Word ghi rõ kiểu giãn dòng nên Word, LibreOffice, WPS hiển thị như nhau.
 
+## Danh sách: nhập / xuất Excel
+
+Mọi danh sách (HLV, VĐV, giải, thành tích…) có nút **“Tải Excel mẫu”** (có sẵn đúng các cột và dữ liệu đang có) và **“Nhập từ Excel”** (thêm vào cuối hoặc thay toàn bộ). Các cột chi tiết dài (VD phụ lục M20/M21: trình độ, chiều cao, ưu/khuyết điểm…; M18: CCCD, địa chỉ…) chỉ nhập qua Excel để màn hình gọn.
+
+Đọc PDF/ảnh: M17, M18, M20–M25, M27 đọc Quyết định tập huấn (số, ngày QĐ, đội, danh sách); M19, M26 đọc công văn đề nghị của địa phương (đơn vị, số, ngày công văn, VĐV, thời gian).
+
 ## Đọc công văn đề nghị của địa phương (M05)
 
 Nút **“Đọc từ công văn đề nghị (PDF/ảnh)”**: tự lấy đơn vị đề nghị (Kính gửi), số, ngày công văn, tên HLV/VĐV, môn, thời gian xin về và nội dung xin về (tham dự giải hoặc nội dung khác, VD tiếp tục học tập). Câu chữ tự đổi theo đối tượng (chỉ VĐV, chỉ HLV hoặc cả hai; 1 người không dùng “các”). Thời gian sai (đến ngày trước từ ngày) được cảnh báo để kiểm tra lại với địa phương. Hộp thoại kết quả hiện ảnh phần đầu văn bản và nút mở file gốc để đối chiếu số, ngày.
@@ -96,7 +109,7 @@ Nút **“Đọc từ công văn đề nghị (PDF/ảnh)”**: tự lấy đơn
 
 ## Cấu trúc mã
 
-- `assets/js/templates.js`: nội dung 16 biểu mẫu (sửa câu chữ ở đây).
+- `assets/js/templates.js`: nội dung các biểu mẫu M01–M27, QT01–QT05, HĐ-M1–M8 (sửa câu chữ ở đây).
 - `assets/js/model.js`: bộ dựng xem trước và file Word.
 - `assets/js/data.js`: danh bạ 34 tỉnh/thành, Trung tâm TDTT, đội tuyển, liên đoàn.
 - `assets/js/app.js`: giao diện.

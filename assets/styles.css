@@ -275,7 +275,7 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .doc .d-grid { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0 0 8pt; }
 .doc .d-grid td { border: 0; padding: 0; vertical-align: top; text-align: left; }
 .doc .d-table { margin: 0 0 22pt; table-layout: fixed; line-height: 1.2065; }
-.doc .d-table th, .doc .d-table td { border: 1px solid #000; padding: 2pt 4pt; vertical-align: middle; }
+.doc .d-table th, .doc .d-table td { border: 1px solid #000; padding: 2pt 5.4pt; vertical-align: middle; }
 .doc .d-table th { font-weight: 700; text-align: center; background: none; }
 .doc .d-table td { height: 1.6em; }
 .doc .d-sign { table-layout: fixed; }
@@ -360,3 +360,17 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 /* QUY TẮC ĐƯỜNG KẺ — bản xem trước & bản in / PDF: nét 0,75pt, đen, luôn in được */
 .doc .d-rule { border-top: 0.75pt solid #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 @media print { .doc .d-rule { border-top: 0.75pt solid #000 !important; visibility: visible !important; } }
+
+/* Trang ngang (bảng biểu, phụ lục khổ ngang): lề 2 cm */
+.doc .page.land { width: 297mm; min-height: 210mm; padding: 20mm; page: land; }
+@page land { size: A4 landscape; margin: 0; }
+/* Đường kẻ dài cố định (giống file Word ở cả trang dọc và ngang) */
+.doc .d-rule.s { width: 23.8mm; }
+.doc .d-rule.m { width: 57.3mm; }
+.doc .d-rule.t { width: 43.6mm; }
+.doc .page.land .d-head { width: 167.6mm; }
+/* Ô có khung trong lưới (VD ô dán ảnh 3x4) */
+.doc .d-grid td.gbox { border: 0.75pt solid #000; vertical-align: middle; padding: 3pt; }
+
+/* Dòng họ tên người ký luôn chiếm 1 dòng (kể cả khi chưa nhập tên) — giống file Word */
+.doc .d-name { min-height: 16.1pt; }

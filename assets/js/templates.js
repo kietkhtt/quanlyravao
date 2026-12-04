@@ -1499,6 +1499,588 @@
     return data.trungTamTDTT.find(function (c) { return U.fold(c).indexOf(key) >= 0; }) || '';
   }
 
+  /* =====================================================================
+     M17 – M27: BIỂU MẪU LIÊN QUAN ĐẾN CÔNG TÁC QLHL (bổ sung 04/12/2026)
+     ===================================================================== */
+  // Chỗ trống để người dùng điền tay (không tô vàng vì là biểu mẫu để điền)
+  function dots(v) { v = v == null ? '' : String(v).trim(); return v ? { text: v, field: true } : { text: '', fill: true }; }
+  function namTH(d) { return d.nam ? String(d.nam).trim() : String(U.year(d.tu_ngay) || U.year(d.ngay_vb) || new Date().getFullYear()); }
+  function isYTe(p) { return /y tế|y te|bác sĩ|bac si|săn sóc|y sĩ/i.test(p.chuc_danh || p.chuc_vu || p.nhiem_vu || ''); }
+  function joinNames(list) {
+    const n = list.map(function (p) { return p.ho_ten || '……'; });
+    if (n.length <= 1) return n.join('');
+    return n.slice(0, -1).join(', ') + ' và ' + n[n.length - 1];
+  }
+  function upperRuns(v, ph) { return v ? U.upper(String(v)) : ph; }
+  const fTen = (lbl) => ({ key: 'ten_hlv', label: lbl || 'Họ tên HLV ký', type: 'text', placeholder: 'Để trống nếu ký tay sau' });
+  const fNam = { key: 'nam', label: 'Năm', type: 'text', half: true, placeholder: 'Tự động theo thời gian', auto: function (d) { return namTH(d); } };
+  const EXCEL_HELP = 'Có thể “Tải Excel mẫu” → điền → “Nhập từ Excel”, hoặc đọc danh sách từ Quyết định (PDF/ảnh).';
+
+  /* ================= M17 — Bảng xác nhận hưởng lương NS và tham gia bảo hiểm ================= */
+  T.push({
+    id: 'M17', code: 'M17', category: 'Hồ sơ tập huấn', target: 'Địa phương / đơn vị quản lý HLV, VĐV', approver: 'Thủ trưởng đơn vị',
+    qdImport: { fields: ['doi_tuyen', 'tu_ngay', 'den_ngay'], people: 'ds', peopleDefault: true },
+    title: 'Bảng xác nhận hưởng lương ngân sách và tham gia bảo hiểm',
+    description: 'Bảng (khổ ngang) gửi địa phương xác nhận HLV, VĐV có hưởng lương NSNN và đóng bảo hiểm trong thời gian tập trung đội tuyển quốc gia.',
+    fields: [
+      { group: 'Thông tin chung' },
+      { key: 'don_vi', label: 'Đơn vị xác nhận (địa phương, đơn vị quản lý)', type: 'unit', placeholder: 'Để trống: địa phương tự ghi' },
+      fTeam,
+      { key: 'tu_ngay', label: 'Tập trung từ ngày', type: 'date', half: true },
+      { key: 'den_ngay', label: 'Đến ngày', type: 'date', half: true },
+      fNam,
+      { group: 'Danh sách HLV, VĐV' },
+      { key: 'ds', label: 'HLV, VĐV', type: 'people', required: true, help: EXCEL_HELP + ' Các cột lương, bảo hiểm thường để địa phương tự điền.', columns: [
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 40 },
+        { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 15 },
+        { key: 'mon', label: 'Môn', type: 'text', w: 25 },
+        { key: 'luong_nsnn', label: 'Lương NSNN (hệ số/NĐ 349)', type: 'text', hidden: true, w: 18 },
+        { key: 'luong_khac', label: 'Lương nguồn khác', type: 'text', hidden: true, w: 14 },
+        { key: 'muc_bh', label: 'Mức lương đóng bảo hiểm', type: 'text', hidden: true, w: 18 },
+        { key: 'bhxh', label: 'BHXH', type: 'text', hidden: true, w: 8, note: 'x = có tham gia; không' },
+        { key: 'bhyt', label: 'BHYT', type: 'text', hidden: true, w: 8 },
+        { key: 'bhtn', label: 'BHTN', type: 'text', hidden: true, w: 8 },
+        { key: 'bhtnld', label: 'BHTNLĐ - BNN', type: 'text', hidden: true, w: 10 },
+        { key: 'so_bhxh', label: 'Số sổ BHXH', type: 'text', hidden: true, w: 14 }
+      ] },
+      { key: 'huong_dan', label: 'In kèm phần Hướng dẫn 5 trường hợp', type: 'check', default: true }
+    ],
+    sample: { don_vi: 'Trung tâm Huấn luyện và Thi đấu thể thao tỉnh Đồng Nai', doi_tuyen: 'Bơi lội', tu_ngay: '2027-01-05', den_ngay: '2027-12-31', ds: [{ ho_ten: 'Nguyễn Văn A', nam_sinh: '2004', mon: 'Bơi lội' }, { ho_ten: 'Trần Thị B', nam_sinh: '2006', mon: 'Bơi lội' }] },
+    fileName: function (d) { return 'Bang xac nhan luong BH - ' + (d.don_vi || d.doi_tuyen || ''); },
+    build: function (d, S) {
+      const list = people(d);
+      const rows = list.length ? list.map(function (p, i) {
+        return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.mon || d.doi_tuyen || '', p.luong_nsnn || '', p.luong_khac || '', p.muc_bh || '', p.bhxh || '', p.bhyt || '', p.bhtn || '', p.bhtnld || '', p.so_bhxh || ''];
+      }) : emptyRows(5, 12);
+      const blocks = [
+        M.title('BẢNG XÁC NHẬN HƯỞNG LƯƠNG NGÂN SÁCH VÀ THAM GIA CHẾ ĐỘ BẢO HIỂM CHO', [['HUẤN LUYỆN VIÊN, VẬN ĐỘNG VIÊN TẬP HUẤN NĂM ' + namTH(d)]], { rule: true, before: 4 }),
+        M.table({
+          size: 11,
+          head: [[{ text: 'Số TT', rowSpan: 2 }, { text: 'Họ và tên', rowSpan: 2 }, { text: 'Năm sinh', rowSpan: 2 }, { text: 'Môn', rowSpan: 2 }, { text: 'Hưởng lương từ nguồn', colSpan: 2 }, { text: 'Mức lương đóng bảo hiểm', rowSpan: 2 }, { text: 'Tham gia bảo hiểm', colSpan: 4 }, { text: 'Số sổ BHXH', rowSpan: 2 }],
+            [{ text: 'Ngân sách Nhà nước (hệ số/NĐ 349)' }, { text: 'Khác' }, { text: 'BHXH' }, { text: 'BHYT' }, { text: 'BHTN' }, { text: 'BHTNLĐ - BNN' }]],
+          widths: [5, 14, 7, 9, 15, 7, 10, 6, 6, 6, 9, 6], align: ['center', 'left', 'center', 'center', 'center', 'center', 'center', 'center', 'center', 'center', 'center', 'center'], rows: rows
+        }),
+        P([{ text: 'Ghi chú: ', b: true }, 'Xác nhận trong thời gian tập trung đội tuyển quốc gia theo quyết định từ ngày ', FS(d.tu_ngay, '……/……/……'), ' đến ngày ', FS(d.den_ngay, '……/……/……'), ' địa phương có chi lương NSNN và đóng bảo hiểm cho HLV, VĐV hay không? (Trung tâm Huấn luyện thể thao quốc gia chỉ đóng các loại bảo hiểm bắt buộc khi HLV, VĐV tập trung từ 01 tháng trở lên).'], { size: 10.5, indent: false, line: 240, after: 2 })
+      ];
+      if (d.huong_dan) {
+        blocks.push(P([{ text: 'Hướng dẫn:', b: true }], { size: 10.5, indent: false, after: 0, line: 240 }));
+        [
+          'Trường hợp 1: Đơn vị có chi lương và đóng bảo hiểm trong thời gian tập trung đội tuyển quốc gia — ghi hệ số lương (VD 2,34; ghi rõ các loại phụ cấp, hệ số nếu có), cột Khác ghi “không”, đánh dấu “x” các loại bảo hiểm có tham gia.',
+          'Trường hợp 2: Hưởng lương và đóng bảo hiểm theo Nghị định 349 — ghi mức lương (VD 14.300.000).',
+          'Trường hợp 3: Đơn vị không chi lương và có đóng bảo hiểm trong thời gian tập trung đội tuyển quốc gia (theo Nghị định 349, địa phương được chi trả 32% tiền đóng bảo hiểm; nếu địa phương chi trả tiền bảo hiểm bằng ngân sách riêng và không cần chi trả lại theo Nghị định 349 thì ghi rõ ở phần ghi chú).',
+          'Trường hợp 4: Không chi lương ngân sách nhà nước và có đóng bảo hiểm trong thời gian tập trung đội tuyển quốc gia (tư nhân).',
+          'Trường hợp 5: Không chi lương và không đóng bảo hiểm trong thời gian tập trung đội tuyển quốc gia.'
+        ].forEach(function (t, i, a) { blocks.push(D([t], { size: 10.5, indent: false, line: 240, after: i === a.length - 1 ? 2 : 0 })); });
+      }
+      blocks.push(M.sign([[cell('KẾ TOÁN TRƯỞNG', null, { sub: ['(Ký, họ tên)'] }), cell('THỦ TRƯỞNG ĐƠN VỊ', null, { sub: ['(Ký, họ tên, đóng dấu)'], pre: ['……………, ngày …… tháng …… năm ……'] })]], { compact: true }));
+      return {
+        formCode: 'M17', landscape: true,
+        header: { left: [{ text: 'Đơn vị: ' + (d.don_vi ? d.don_vi : '……………………………') }], number: ['Số: ……………………'] },
+        blocks: blocks, notes: [NOTE_1, NOTE_END]
+      };
+    },
+    check: function (d) { const n = U.daysInclusive(d.tu_ngay, d.den_ngay); return (n != null && n < 1) ? [{ level: 'error', msg: '“Đến ngày” phải sau hoặc bằng “Từ ngày”.' }] : []; }
+  });
+
+  /* ================= M18 — Tờ khai thông tin cá nhân (mỗi người 1 tờ) ================= */
+  T.push({
+    id: 'M18', code: 'M18', category: 'Hồ sơ tập huấn', target: 'HLV, VĐV lên tập trung', approver: 'Người kê khai',
+    qdImport: { fields: ['doi_tuyen'], people: 'ds', peopleDefault: true },
+    title: 'Tờ khai thông tin cá nhân HLV, VĐV',
+    description: 'Tờ khai thông tin cá nhân (mỗi HLV, VĐV một tờ). Điền sẵn các thông tin đã có; phần còn lại để trống cho người kê khai điền tay.',
+    fields: [
+      { group: 'Thông tin chung' },
+      fTeam,
+      { group: 'Người kê khai (mỗi người in 1 tờ)' },
+      { key: 'ds', label: 'Danh sách', type: 'people', help: EXCEL_HELP + ' Để trống danh sách: in 1 tờ khai trắng.', columns: [
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 34 },
+        { key: 'ngay_sinh', label: 'Ngày sinh (dd/mm/yyyy hoặc năm)', type: 'text', w: 22 },
+        { key: 'gioi_tinh', label: 'Giới tính', type: 'select', options: ['', 'Nam', 'Nữ'], w: 12 },
+        { key: 'don_vi', label: 'Đơn vị quản lý', type: 'unit', w: 32 },
+        { key: 'quoc_tich', label: 'Quốc tịch', type: 'text', hidden: true },
+        { key: 'dan_toc', label: 'Dân tộc', type: 'text', hidden: true },
+        { key: 'so_nha', label: 'Số nhà, đường phố, thôn xóm', type: 'text', hidden: true },
+        { key: 'xa', label: 'Xã (phường, thị trấn)', type: 'text', hidden: true },
+        { key: 'tinh', label: 'Tỉnh (Tp)', type: 'text', hidden: true },
+        { key: 'dien_thoai', label: 'Số điện thoại', type: 'text', hidden: true },
+        { key: 'email', label: 'Email', type: 'text', hidden: true },
+        { key: 'cccd', label: 'Số CCCD/mã số định danh', type: 'text', hidden: true },
+        { key: 'cccd_ngay', label: 'Ngày cấp CCCD', type: 'text', hidden: true },
+        { key: 'ma_bh', label: 'Mã số thẻ BHXH/BHYT', type: 'text', hidden: true },
+        { key: 'chieu_cao', label: 'Chiều cao', type: 'text', hidden: true },
+        { key: 'can_nang', label: 'Cân nặng', type: 'text', hidden: true },
+        { key: 'thanh_tich', label: 'Thành tích cao nhất', type: 'text', hidden: true },
+        { key: 'suc_khoe', label: 'Tình trạng sức khỏe', type: 'text', hidden: true },
+        { key: 'benh_su', label: 'Lịch sử bệnh tật, chấn thương', type: 'text', hidden: true },
+        { key: 'hlv', label: 'Họ và tên HLV', type: 'text', hidden: true },
+        { key: 'hlv_sdt', label: 'Số điện thoại HLV', type: 'text', hidden: true }
+      ] }
+    ],
+    sample: { doi_tuyen: 'Bơi lội', ds: [{ ho_ten: 'Nguyễn Văn A', ngay_sinh: '15/03/2005', gioi_tinh: 'Nam', don_vi: 'Đồng Nai' }, { ho_ten: 'Trần Thị B', ngay_sinh: '2006', gioi_tinh: 'Nữ', don_vi: 'TP. Hồ Chí Minh' }] },
+    fileName: function (d) { return 'To khai thong tin ca nhan - ' + (d.doi_tuyen || ''); },
+    build: function (d, S) {
+      const list = people(d);
+      const persons = list.length ? list : [{}];
+      const head = { left: orgCenter(S) };
+      const blocks = [];
+      const L = function (runs, o) { return P(runs, Object.assign({ indent: false, align: 'left', size: 12.5, after: 2, line: 240 }, o || {})); };
+      persons.forEach(function (p, i) {
+        if (i > 0) { blocks.push(M.pageBreak({ section: true })); blocks.push(M.head(head)); }
+        blocks.push(M.title('TỜ KHAI THÔNG TIN CÁ NHÂN', [], { before: 12 }));
+        blocks.push(L([{ text: 'I. THÔNG TIN CÁ NHÂN:', b: true }]));
+        blocks.push(M.grid({ widths: [20, 80], size: 12.5, line: 240, rows: [
+          [{ box: true, rowSpan: 5, align: 'center', runs: ['Ảnh 3x4'] }, ['[01]. Họ và tên: ', dots(p.ho_ten, 40)]],
+          [['[02]. Ngày, tháng, năm sinh: ', dots(p.ngay_sinh, 24)]],
+          [['[03]. Giới tính: ', dots(p.gioi_tinh, 12), '   [04]. Quốc tịch: ', dots(p.quoc_tich, 16)]],
+          [['[05]. Dân tộc: ', dots(p.dan_toc, 40)]],
+          [['']]
+        ] }));
+        blocks.push(L(['[06]. Địa chỉ thường trú:']));
+        blocks.push(L(['[06.1]. Số nhà, đường phố, thôn xóm: ', dots(p.so_nha, 36)], { indentLeft: 567 }));
+        blocks.push(L(['[06.2]. Xã (phường, thị trấn): ', dots(p.xa, 42)], { indentLeft: 567 }));
+        blocks.push(L(['[06.3]. Tỉnh (Tp): ', dots(p.tinh, 52)], { indentLeft: 567 }));
+        blocks.push(L(['[07]. Số điện thoại liên hệ: ', dots(p.dien_thoai, 20), ' Email: ', dots(p.email, 24)]));
+        blocks.push(L(['[08]. Số thẻ CCCD/mã số định danh: ', dots(p.cccd, 22), ' Ngày cấp: ', dots(p.cccd_ngay, 14)]));
+        blocks.push(L(['[09]. Mã số thẻ bảo hiểm xã hội/Bảo hiểm y tế: ', dots(p.ma_bh, 28)]));
+        blocks.push(L(['[10]. Chiều cao: ', dots(p.chieu_cao, 20), ' [11]. Cân nặng: ', dots(p.can_nang, 20)]));
+        blocks.push(L([{ text: 'II. THÔNG TIN VỀ HUẤN LUYỆN/THI ĐẤU VÀ Y TẾ:', b: true }]));
+        blocks.push(L(['[12]. Môn huấn luyện/thi đấu: ', dots(d.doi_tuyen, 40)]));
+        blocks.push(L(['[13]. Thành tích huấn luyện/thi đấu cao nhất đạt được (giải đấu trong nước, quốc tế): ', dots(p.thanh_tich)]));
+        if (!p.thanh_tich) blocks.push(L([dots('')]));
+        blocks.push(L(['[14]. Tình trạng sức khỏe hiện tại: ', dots(p.suc_khoe, 40)]));
+        blocks.push(L(['[15]. Lịch sử bệnh tật hoặc chấn thương (nếu có): ', dots(p.benh_su, 28)]));
+        blocks.push(L([{ text: 'III. THÔNG TIN VỀ ĐƠN VỊ:', b: true }]));
+        blocks.push(L(['[16]. Đơn vị quản lý hiện tại: ', dots(p.don_vi, 40)]));
+        blocks.push(L(['[17]. Họ và tên huấn luyện viên: ', dots(p.hlv, 38)]));
+        blocks.push(L(['[18]. Số điện thoại liên hệ: ', dots(p.hlv_sdt, 42)]));
+        blocks.push(P([{ text: 'Tôi cam đoan những nội dung kê khai là đúng và chịu trách nhiệm trước pháp luật về những nội dung đã kê khai.', i: true }], { indent: false, align: 'center', size: 12, indentLeft: 4300, before: 4, after: 0, line: 240 }));
+        blocks.push(M.sign([[null, cell('NGƯỜI KÊ KHAI', p.ho_ten || ' ', { sub: ['(Ký, ghi rõ họ tên)'], pre: ['…………, ngày …… tháng …… năm ……'] })]], { compact: true }));
+      });
+      return { formCode: 'M18', header: head, blocks: blocks, notes: [NOTE_1, NOTE_END] };
+    }
+  });
+
+  /* ================= M19 / M26 — Tờ trình tiếp nhận VĐV địa phương gửi tập huấn ================= */
+  function tiepNhan(o) {
+    T.push({
+      id: o.id, code: o.code, category: 'Tờ trình', target: 'Ban huấn luyện', approver: 'Ban Giám đốc', sibling: o.sibling, place: o.ban ? 'ban' : 'thuduc',
+      qdImport: { mode: 'cv', fields: ['don_vi_gui', 'so_cv_den', 'ngay_cv_den', 'doi_tuyen', 'tu_ngay', 'den_ngay'], people: 'ds', peopleDefault: true },
+      title: 'Tờ trình tiếp nhận VĐV địa phương gửi tập huấn (' + (o.ban ? 'đội tại các Ban' : 'đội tại Thủ Đức, Tp.HCM') + ')',
+      description: 'Ban huấn luyện đề nghị tiếp nhận VĐV do địa phương gửi tập huấn tại Trung tâm theo công văn đề nghị của địa phương.',
+      fields: [
+        { group: 'Thông tin chung' },
+        fTeam,
+        o.ban ? fBan : null,
+        { group: 'Công văn đề nghị của địa phương' },
+        { key: 'so_cv_den', label: 'Số công văn', type: 'text', required: true, half: true, placeholder: 'VD: 345/SVHTTDL-TDTT' },
+        { key: 'ngay_cv_den', label: 'Ngày công văn', type: 'date', required: true, half: true },
+        { key: 'don_vi_gui', label: 'Đơn vị gửi công văn', type: 'so', required: true, placeholder: 'VD: Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai' },
+        { key: 've_viec', label: 'Công văn về việc', type: 'text', default: 'gửi vận động viên tập huấn tại Trung tâm Huấn luyện thể thao quốc gia' },
+        { group: 'Tiếp nhận' },
+        { key: 'ds', label: 'VĐV gửi tập huấn', type: 'people', required: true, help: EXCEL_HELP, columns: [
+          { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 40 },
+          { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 16 },
+          { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 30 },
+          { key: 'ghi_chu', label: 'Ghi chú', type: 'text', hidden: true }
+        ] },
+        { key: 'tu_ngay', label: 'Tập huấn từ ngày', type: 'date', required: true, half: true },
+        { key: 'den_ngay', label: 'Đến hết ngày', type: 'date', required: true, half: true },
+        fNam,
+        { group: 'Ký' }, fTen(), fNgay()
+      ].filter(Boolean),
+      sample: { doi_tuyen: 'Taekwondo', so_cv_den: '345/SVHTTDL-TDTT', don_vi_gui: 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai', tu_ngay: '2027-01-05', den_ngay: '2027-06-30', ds: [{ ho_ten: 'Lê Văn C', nam_sinh: '2008', don_vi: 'Đồng Nai' }] },
+      fileName: function (d) { return 'To trinh tiep nhan VDV gui tap huan - ' + (d.doi_tuyen || ''); },
+      build: function (d, S) {
+        const list = people(d);
+        const last = o.ban ? banRun(d) : S.phongNN;
+        const many = list.length > 3;
+        const ten = list.length ? (many ? withNum(list.length) + ' VĐV' : joinNames(list)) : F('', '……………');
+        const blocks = [
+          M.title('TỜ TRÌNH', [['Về việc tiếp nhận VĐV địa phương gửi tập huấn năm ' + namTH(d)]], { rule: true }),
+          M.kinhGui([['- Ban Giám đốc ' + S.tenTrungTam + ';'], ['- ' + S.phongQLHL + ';'], ['- ', last, '.']]),
+          P(['Căn cứ Công văn số ', F(d.so_cv_den, '……/……'), ' ', FD(d.ngay_cv_den), ' của ', F(d.don_vi_gui), ' về việc ', Fd(d.ve_viec), ';']),
+          P(['Nhằm tạo điều kiện cho địa phương trong việc chuẩn bị tham dự các giải thi đấu trong năm ' + namTH(d) + '. Ban Huấn luyện đội ', team(d), ' kính đề nghị Ban Giám đốc và ' + S.phongQLHL + ', ', last, ' xem xét đồng ý tiếp nhận VĐV ', ten, ' thuộc ', F(d.don_vi_gui), ' gửi tập huấn tại Trung tâm từ ngày ', FS(d.tu_ngay), ' đến hết ngày ', FS(d.den_ngay), many ? ' (danh sách kèm theo).' : '.']),
+          P(['Trong thời gian tiếp nhận VĐV gửi tập huấn, Ban huấn luyện có trách nhiệm:']),
+          D(['Xây dựng kế hoạch, giáo án huấn luyện chuyên biệt, phù hợp với trình độ chuyên môn của VĐV;']),
+          D(['Đảm bảo thực hiện công tác quản lý, giáo dục VĐV theo đúng Nội quy, Quy chế của Trung tâm;']),
+          D(['Không gây ảnh hưởng đến việc triển khai kế hoạch huấn luyện của đội tuyển quốc gia.']),
+          P(['Kính mong Quý lãnh đạo xem xét, tạo điều kiện.']),
+          P(['Trân trọng./.']),
+          M.sign([[null, cell(['TM. BAN HUẤN LUYỆN', 'HUẤN LUYỆN VIÊN'], d.ten_hlv || ' ')]])
+        ];
+        if (many) {
+          blocks.push(M.pageBreak(), M.appendixTitle([['DANH SÁCH VĐV ĐỊA PHƯƠNG GỬI TẬP HUẤN NĂM ' + namTH(d)]], ['(Kèm theo Tờ trình ', FD(d.ngay_vb), ' của Ban huấn luyện đội ', team(d), ')']),
+            M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Đơn vị' }, { text: 'Ghi chú' }]], widths: [8, 36, 14, 26, 16], rows: list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.don_vi || '', p.ghi_chu || '']; }) }));
+        }
+        return { formCode: o.code, header: { left: orgTeam(S, d), date: placeDate(d, S) }, blocks: blocks, notes: [NOTE_1, NOTE_END] };
+      },
+      check: function (d) { const n = U.daysInclusive(d.tu_ngay, d.den_ngay); return (n != null && n < 1) ? [{ level: 'error', msg: '“Đến hết ngày” phải sau hoặc bằng “Từ ngày”.' }] : []; }
+    });
+  }
+
+  /* ================= M20 / M21 — Tờ trình đề xuất danh sách tập huấn ================= */
+  function deXuat(o) {
+    T.push({
+      id: o.id, code: o.code, category: 'Tờ trình', target: 'Ban huấn luyện', approver: o.cuc ? 'Cục TDTT Việt Nam' : 'Lãnh đạo Trung tâm', sibling: o.sibling,
+      qdImport: { fields: ['doi_tuyen'], people: 'ds', peopleDefault: true },
+      title: 'Tờ trình đề xuất danh sách tập huấn (' + (o.cuc ? 'gửi Cục TDTT Việt Nam' : 'gửi Trung tâm') + ')',
+      description: 'Ban huấn luyện đề xuất danh sách HLV, nhân viên y tế, VĐV tập huấn năm sau, kèm Phụ lục thông tin HLV, VĐV (khổ ngang).',
+      fields: [
+        { group: 'Thông tin chung' },
+        fTeam,
+        o.cuc ? { key: 'lien_doan', label: 'Liên đoàn (nếu có)', type: 'text', placeholder: 'VD: Liên đoàn Bơi lội Việt Nam' } : null,
+        { key: 'nam', label: 'Năm đề xuất tập huấn', type: 'text', half: true, placeholder: 'VD: 2027', auto: function () { return String(new Date().getFullYear() + 1); } },
+        { group: 'Danh sách đề xuất' },
+        { key: 'ds', label: 'HLV, nhân viên y tế, VĐV', type: 'people', required: true, help: EXCEL_HELP + ' Các cột Phụ lục (trình độ, thâm niên, chiều cao, ưu/khuyết điểm…) nhập qua Excel.', columns: [
+          { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 },
+          { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 },
+          { key: 'gioi_tinh', label: 'Giới tính', type: 'select', options: ['Nam', 'Nữ'], w: 12 },
+          { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 22 },
+          { key: 'chuc_danh', label: 'Chức danh', type: 'text', list: ['HLV trưởng', 'HLV', 'Bác sĩ', 'Nhân viên y tế', 'VĐV'], w: 16 },
+          { key: 'ghi_chu', label: 'Ghi chú', type: 'select', options: ['Tiếp tục', 'Bổ sung'], w: 14 },
+          { key: 'trinh_do', label: 'Trình độ chuyên môn (HLV)', type: 'text', hidden: true },
+          { key: 'tham_nien_hl', label: 'Thâm niên huấn luyện từ năm (HLV)', type: 'text', hidden: true },
+          { key: 'thanh_tich_hl', label: 'Thành tích huấn luyện tốt nhất (HLV)', type: 'text', hidden: true },
+          { key: 'chieu_cao', label: 'Chiều cao (m)', type: 'text', hidden: true },
+          { key: 'can_nang', label: 'Cân nặng (kg)', type: 'text', hidden: true },
+          { key: 'tham_nien', label: 'Thâm niên tập luyện từ năm', type: 'text', hidden: true },
+          { key: 'noi_dung', label: 'Nội dung thi đấu sở trường', type: 'text', hidden: true },
+          { key: 'hoc_van', label: 'Học văn hóa', type: 'text', hidden: true },
+          { key: 'tien_su', label: 'Tiền sử bệnh lý, chấn thương', type: 'text', hidden: true },
+          { key: 'giai', label: 'Giải triệu tập chuẩn bị tham dự', type: 'text', hidden: true },
+          { key: 'tg_dd', label: 'Thời gian, địa điểm giải', type: 'text', hidden: true },
+          { key: 'muc_tieu', label: 'Mục tiêu thành tích', type: 'text', hidden: true },
+          { key: 'uu_diem', label: 'Ưu điểm', type: 'text', hidden: true },
+          { key: 'khuyet_diem', label: 'Khuyết điểm', type: 'text', hidden: true },
+          { key: 'bien_phap', label: 'Biện pháp khắc phục', type: 'text', hidden: true },
+          { key: 'thanh_tich', label: 'Thành tích thi đấu tốt nhất năm nay', type: 'text', hidden: true },
+          { key: 'du_bao', label: 'Dự báo thành tích năm sau', type: 'text', hidden: true }
+        ] },
+        { key: 'phu_luc', label: 'Kèm Phụ lục thông tin HLV, VĐV (khổ ngang)', type: 'check', default: true },
+        { group: 'Ký' }, fTen('Họ tên HLV trưởng'), fNgay()
+      ].filter(Boolean),
+      sample: { doi_tuyen: 'Bơi lội', nam: '2027', ds: [{ ho_ten: 'Lê Văn Q', nam_sinh: '1980', gioi_tinh: 'Nam', don_vi: 'TP. Hồ Chí Minh', chuc_danh: 'HLV trưởng', ghi_chu: 'Tiếp tục' }, { ho_ten: 'Phạm Thị Y', nam_sinh: '1990', gioi_tinh: 'Nữ', don_vi: 'Hà Nội', chuc_danh: 'Bác sĩ', ghi_chu: 'Bổ sung' }, { ho_ten: 'Nguyễn Văn A', nam_sinh: '2005', gioi_tinh: 'Nam', don_vi: 'Đồng Nai', chuc_danh: 'VĐV', ghi_chu: 'Tiếp tục' }] },
+      fileName: function (d) { return 'To trinh de xuat tap huan - ' + (d.doi_tuyen || ''); },
+      build: function (d, S) {
+        const list = people(d), nam = d.nam || String(new Date().getFullYear() + 1), namTruoc = String((+nam || new Date().getFullYear() + 1) - 1);
+        const yte = list.filter(isYTe), hlv = list.filter(function (p) { return !isYTe(p) && isHLV(p); }), vdv = list.filter(function (p) { return !isYTe(p) && !isHLV(p); });
+        const ld = String(d.lien_doan || '').trim();
+        const kg = o.cuc
+          ? [['- Lãnh đạo Cục Thể dục thể thao Việt Nam;']].concat(ld ? [['- Lãnh đạo ' + ld + ';']] : []).concat([['- Phòng Thể thao thành tích cao.']])
+          : [['- Lãnh đạo ' + S.tenTrungTam + ';'], ['- ' + S.phongQLHL + '.']];
+        const rows = [];
+        [['Huấn luyện viên', hlv], ['Nhân viên y tế', yte], ['Vận động viên', vdv]].forEach(function (g) {
+          rows.push({ group: g[0], align: 'center' });
+          const arr = g[1].length ? g[1] : [{}, {}];
+          arr.forEach(function (p, i) { rows.push([String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.don_vi || '', p.chuc_danh || '', p.ho_ten ? (p.ghi_chu || '') : '']); });
+        });
+        const blocks = [
+          M.title('TỜ TRÌNH', [['Danh sách đề xuất tập huấn đội ', team(d), ' năm ' + nam]], { rule: true }),
+          M.kinhGui(kg),
+          P(['Căn cứ kế hoạch tập huấn của đội ', team(d), ' quốc gia năm ' + nam + ';']),
+          P(['Để chuẩn bị cho kế hoạch huấn luyện năm ' + nam + ' của đội ', team(d), ' quốc gia, Ban huấn luyện xin đề xuất danh sách cho đội ', team(d), ' quốc gia năm ' + nam + ' như sau:']),
+          M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Đơn vị' }, { text: 'Chức danh' }, { text: 'Ghi chú' }]], widths: [8, 30, 12, 22, 14, 14], rows: rows }),
+          P(['Ban huấn luyện đội ', team(d), ' quốc gia kính đề nghị ' + (o.cuc ? 'lãnh đạo Cục Thể dục thể thao Việt Nam, ' + (ld ? 'lãnh đạo ' + ld + ', ' : '') + 'lãnh đạo Phòng Thể thao thành tích cao' : 'lãnh đạo Trung tâm, lãnh đạo ' + S.phongQLHL) + ' xem xét.']),
+          P(['Trân trọng./.']),
+          M.sign([[null, cell(['TM. BAN HUẤN LUYỆN', 'HLV TRƯỞNG'], d.ten_hlv || ' ')]])
+        ];
+        if (d.phu_luc) {
+          const hRows = (hlv.length ? hlv : [{}]).map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.chuc_danh || '', p.don_vi || '', p.nam_sinh || '', p.gioi_tinh || '', p.trinh_do || '', p.tham_nien_hl || '', p.thanh_tich_hl || '']; });
+          const vRows = (vdv.length ? vdv : [{}]).map(function (p, i) {
+            return [String(i + 1), p.ho_ten || '',
+              '1. Đơn vị: ' + (p.don_vi || '') + '\n2. Năm sinh: ' + (p.nam_sinh || '') + '\n3. Giới tính: ' + (p.gioi_tinh || '') + '\n4. Chiều cao (m): ' + (p.chieu_cao || '') + '\n5. Cân nặng (kg): ' + (p.can_nang || '') +
+              '\n6. Thâm niên tập luyện (từ năm): ' + (p.tham_nien || '') + '\n7. Nội dung thi đấu sở trường: ' + (p.noi_dung || '') + '\n8. Học văn hóa: ' + (p.hoc_van || '') + '\n9. Tiền sử bệnh lý, chấn thương: ' + (p.tien_su || ''),
+              'Tên giải: ' + (p.giai || '') + '\nThời gian, địa điểm: ' + (p.tg_dd || '') + '\nMục tiêu thành tích: ' + (p.muc_tieu || ''),
+              p.uu_diem || '', p.khuyet_diem || '', p.bien_phap || '', p.thanh_tich || '', p.du_bao || ''];
+          });
+          blocks.push(M.pageBreak({ landscape: true }),
+            M.appendixTitle([['PHỤ LỤC'], ['THÔNG TIN HUẤN LUYỆN VIÊN, VẬN ĐỘNG VIÊN DỰ KIẾN TẬP HUẤN NĂM ' + nam + ' ĐỘI TUYỂN ' + TEAM(d)]], ['(Kèm theo Tờ trình ', FD(d.ngay_vb), ' của Ban huấn luyện đội ', team(d), ')']),
+            P([{ text: '1. THÔNG TIN HUẤN LUYỆN VIÊN:', b: true }], { indent: false, size: 13, keepNext: true }),
+            M.table({ size: 11, head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Chức vụ' }, { text: 'Đơn vị' }, { text: 'Năm sinh' }, { text: 'Giới tính' }, { text: 'Trình độ chuyên môn (học vấn, chuyên ngành; văn bằng, chứng chỉ quốc tế khác nếu có)' }, { text: 'Thâm niên huấn luyện (từ năm)' }, { text: 'Thành tích huấn luyện tốt nhất' }]],
+              widths: [5, 15, 9, 13, 7, 7, 20, 9, 15], rows: hRows }),
+            P([{ text: '2. THÔNG TIN VẬN ĐỘNG VIÊN:', b: true }], { indent: false, size: 13, keepNext: true }),
+            M.table({ size: 11, head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Thông tin cơ bản' }, { text: 'Triệu tập chuẩn bị tham dự giải' }, { text: 'Ưu điểm' }, { text: 'Khuyết điểm' }, { text: 'Biện pháp khắc phục' }, { text: 'Thành tích thi đấu tốt nhất năm ' + namTruoc }, { text: 'Dự báo thành tích năm ' + nam }]],
+              widths: [4, 11, 23, 15, 10, 10, 10, 9, 8], align: ['center', 'left', 'left', 'left', 'left', 'left', 'left', 'left', 'left'], rows: vRows }),
+            M.sign([[null, cell('HUẤN LUYỆN VIÊN', d.ten_hlv || ' ', { pre: placeDate(d, S) })]], { compact: true }));
+        }
+        return { formCode: o.code, header: { left: orgTeam(S, d), date: placeDate(d, S) }, blocks: blocks, notes: [NOTE_1, NOTE_END] };
+      }
+    });
+  }
+
+  /* ================= M22 / M23 — Kế hoạch tham dự giải ================= */
+  function keHoach(o) {
+    T.push({
+      id: o.id, code: o.code, category: 'Kế hoạch', target: 'Ban huấn luyện', approver: 'Ban Giám đốc', sibling: o.sibling, place: o.ban ? 'ban' : 'thuduc',
+      qdImport: { fields: ['so_qd', 'ngay_qd', 'doi_tuyen'], people: 'ds', peopleDefault: true },
+      title: 'Kế hoạch tham dự giải (' + (o.ban ? 'đội tại các Ban' : 'đội tại Thủ Đức, Tp.HCM') + ')',
+      description: 'Ban huấn luyện báo cáo kế hoạch tham dự giải: thời gian, địa điểm, thành phần, di chuyển, kinh phí, đề xuất.',
+      fields: [
+        { group: 'Thông tin chung' },
+        fTeam,
+        o.ban ? fBan : null,
+        fQd[0], fQd[1],
+        { key: 'so_qd2', label: 'Số Quyết định cử tham dự giải', type: 'docno', suffix: '/QĐ-TDTTVN', half: true, placeholder: 'VD: 560' },
+        { key: 'ngay_qd2', label: 'Ngày Quyết định cử tham dự', type: 'date', half: true },
+        { key: 've_viec_qd2', label: 'Quyết định cử tham dự về việc', type: 'text', placeholder: 'VD: cử đoàn VĐV tham dự Giải Vô địch Châu Á năm 2027' },
+        { group: 'Kế hoạch' },
+        { key: 'ten_giai', label: 'Tên giải tham dự', type: 'text', required: true, placeholder: 'VD: Giải Vô địch Đông Nam Á năm 2027' },
+        { key: 'tu_ngay', label: 'Từ ngày', type: 'date', required: true, half: true },
+        { key: 'den_ngay', label: 'Đến ngày', type: 'date', required: true, half: true },
+        { key: 'dia_diem', label: 'Địa điểm', type: 'text', required: true },
+        { key: 'ds', label: 'Thành phần', type: 'people', required: true, help: EXCEL_HELP, columns: [
+          { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 36 },
+          { key: 'chuc_vu', label: 'Chức vụ', type: 'text', list: ['HLV trưởng', 'HLV', 'VĐV', 'Bác sĩ'], w: 22 },
+          { key: 'du_kien', label: 'Dự kiến thành tích', type: 'text', w: 32 }
+        ] },
+        { key: 'di', label: 'Kế hoạch di chuyển — Đi', type: 'text', placeholder: 'VD: 08/03/2027, máy bay VN123 TP.HCM – Hà Nội' },
+        { key: 've', label: 'Kế hoạch di chuyển — Về', type: 'text' },
+        { key: 'kinh_phi', label: 'Kinh phí tham dự: căn cứ theo Quyết định số', type: 'text', placeholder: 'VD: 560/QĐ-TDTTVN ngày 01/03/2027' },
+        { key: 'de_xuat', label: 'Đề xuất Trung tâm hỗ trợ (mỗi dòng một nội dung)', type: 'textarea', rows: 3 },
+        o.ban ? { key: 'noi_o', label: 'Liên quan đến chỗ ở (gửi thêm Phòng QLND&YHTT)', type: 'check', default: false } : null,
+        { group: 'Ký' }, fTen(), fNgay()
+      ].filter(Boolean),
+      sample: { doi_tuyen: 'Cử tạ', so_qd: '118', ten_giai: 'Giải Vô địch Đông Nam Á năm 2027', dia_diem: 'Bangkok, Thái Lan', di: '08/03/2027, máy bay TP.HCM – Bangkok', ve: '16/03/2027', kinh_phi: '560/QĐ-TDTTVN ngày 01/03/2027', de_xuat: 'Xe đưa đón ra sân bay\nThuốc, dụng cụ y tế', ds: [{ ho_ten: 'Lê Văn Q', chuc_vu: 'HLV' }, { ho_ten: 'Nguyễn Văn A', chuc_vu: 'VĐV', du_kien: 'HCV' }] },
+      fileName: function (d) { return 'Ke hoach tham du giai - ' + (d.doi_tuyen || ''); },
+      build: function (d, S) {
+        const list = people(d);
+        const c = { hlv: list.filter(function (p) { return /hlv|huấn luyện/i.test(p.chuc_vu || ''); }).length };
+        c.vdv = list.filter(function (p) { return /vđv|vdv|vận động/i.test(p.chuc_vu || ''); }).length;
+        const kg = [['- Ban Giám đốc ' + S.tenTrungTam + ';'], ['- ' + S.phongQLHL + ';']];
+        if (o.ban) { if (d.noi_o) kg.push(['- ' + S.phongNN + ';']); kg.push(['- ', banRun(d), '.']); } else kg.push(['- ' + S.phongHCTH + '.']);
+        const blocks = [
+          M.title('KẾ HOẠCH', [['Tham dự ', Fd(d.ten_giai)]], { rule: true }),
+          M.kinhGui(kg),
+          qdTapHuan(d, { cucTruong: true, taiTT: true }),
+          P(['Căn cứ Quyết định số ', docNo(d.so_qd2, '/QĐ-TDTTVN'), ' ', FD(d.ngay_qd2), ' của Cục trưởng Cục Thể dục thể thao Việt Nam về việc ', Fd(d.ve_viec_qd2), ';']),
+          P(['Ban huấn luyện đội tuyển ', team(d), ' xin báo cáo kế hoạch tham dự ', Fd(d.ten_giai), ' như sau:']),
+          P([{ text: 'Thời gian, địa điểm và thành phần:', b: true }]),
+          D(['Thời gian: '].concat(range(d)).concat([';'])),
+          D(['Địa điểm: ', Fd(d.dia_diem), ';']),
+          D(['Thành phần: ' + (list.length ? withNum(c.hlv) + ' HLV và ' + withNum(c.vdv) + ' VĐV' : '…… HLV và …… VĐV') + ' (danh sách dưới đây).']),
+          M.table({ head: [[{ text: 'STT' }, { text: 'Họ và tên' }, { text: 'Chức vụ' }, { text: 'Dự kiến thành tích' }]], widths: [10, 40, 20, 30], rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.chuc_vu || '', p.du_kien || '']; }) : emptyRows(4, 4) }),
+          P([{ text: '1. Kế hoạch di chuyển:', b: true }]),
+          D(['Đi: ', Fd(d.di), ';']),
+          D(['Về: ', Fd(d.ve), '.']),
+          P([{ text: '2. Kinh phí tham dự: ', b: true }, 'Căn cứ theo Quyết định số ', Fd(d.kinh_phi), '.']),
+          P([{ text: '3. Đề xuất, kiến nghị:', b: true }]),
+          P(['Để tạo điều kiện thuận lợi cho đoàn hoàn thành nhiệm vụ được giao, Ban huấn luyện kính đề nghị Trung tâm hỗ trợ:'])
+        ];
+        const dx = String(d.de_xuat || '').split('\n').map(endDot).filter(Boolean);
+        (dx.length ? dx : ['']).forEach(function (t, i, a) { blocks.push(D([t ? t : F('', '……………………………'), i === a.length - 1 ? '.' : ';'])); });
+        blocks.push(P(['Kính mong Lãnh đạo Trung tâm xem xét, chấp thuận để Ban huấn luyện và đội tuyển thực hiện tốt nhiệm vụ được giao.']), P(['Trân trọng./.']));
+        const bhl = cell(['TM. BAN HUẤN LUYỆN', 'HUẤN LUYỆN VIÊN'], d.ten_hlv || ' ');
+        blocks.push(M.sign(o.ban
+          ? [(d.noi_o ? [cell(S.phongNNTat)] : []).concat([cell(S.phongQLHLTat), bhl]), [cell('BAN GIÁM ĐỐC'), cell(BAN_UP(d))]]
+          : [[cell(S.phongQLHLTat), bhl], [cell('BAN GIÁM ĐỐC'), cell(S.phongHCTHTat)]], { compact: true }));
+        return { formCode: o.code, header: { left: orgCenter(S), leftAfter: [{ text: 'ĐỘI TUYỂN ' + TEAM(d), b: true }], date: placeDate(d, S) }, blocks: blocks, notes: [NOTE_1, NOTE_END] };
+      },
+      check: function (d) { const n = U.daysInclusive(d.tu_ngay, d.den_ngay); return (n != null && n < 1) ? [{ level: 'error', msg: '“Đến ngày” phải sau hoặc bằng “Từ ngày”.' }] : []; }
+    });
+  }
+
+  /* ================= M24 / M25 — Tờ trình nghỉ Lễ, Tết ================= */
+  function nghiLe(o) {
+    T.push({
+      id: o.id, code: o.code, category: 'Tờ trình', target: 'Ban huấn luyện', approver: 'Ban Giám đốc', sibling: o.sibling, place: o.ban ? 'ban' : 'thuduc',
+      qdImport: { fields: ['so_qd', 'ngay_qd', 'doi_tuyen'], people: 'ds', peopleDefault: true },
+      title: 'Tờ trình nghỉ Lễ, Tết (' + (o.ban ? 'đội tại các Ban' : 'đội tại Thủ Đức, Tp.HCM') + ')',
+      description: 'Ban huấn luyện đề nghị cho HLV, VĐV về nghỉ Lễ, Tết theo Thông báo của Trung tâm, kèm danh sách ngày về, ngày tập trung.',
+      fields: [
+        { group: 'Thông tin chung' },
+        fTeam,
+        o.ban ? fBan : null,
+        fQd[0], fQd[1],
+        { key: 'so_tb', label: 'Số Thông báo nghỉ Lễ, Tết của Trung tâm', type: 'docno', suffix: '/TB-HLTTQG', half: true, placeholder: 'VD: 25' },
+        { key: 'ngay_tb', label: 'Ngày Thông báo', type: 'date', half: true },
+        { key: 'dip_tb', label: 'Thông báo về việc', type: 'text', default: 'nghỉ Tết Dương lịch và Âm lịch năm 2027 đối với các đội tuyển quốc gia' },
+        { group: 'Nội dung' },
+        { key: 'dip', label: 'Dịp nghỉ', type: 'text', required: true, default: 'Tết Nguyên đán năm 2027', placeholder: 'VD: Tết Nguyên đán năm 2027' },
+        { key: 'noi_ve', label: 'Về (nơi)', type: 'text', default: 'địa phương' },
+        { key: 'ngay_ve', label: 'Ngày về (chung)', type: 'date', half: true },
+        { key: 'ngay_tt', label: 'Ngày tập trung lại (chung)', type: 'date', half: true },
+        { key: 'ds', label: 'HLV, VĐV nghỉ', type: 'people', required: true, help: EXCEL_HELP + ' Ô ngày để trống: lấy ngày chung.', columns: [
+          { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 34 },
+          { key: 'ngay_ve', label: 'Ngày về (dd/mm/yyyy)', type: 'text', w: 18 },
+          { key: 'ngay_tt', label: 'Ngày tập trung (dd/mm/yyyy)', type: 'text', w: 18 },
+          { key: 'ghi_chu', label: 'Ghi chú', type: 'text', w: 20 }
+        ] },
+        { key: 'giu_che_do', label: 'Đề nghị giữ nguyên chế độ tiền dinh dưỡng', type: 'check', default: true },
+        { group: 'Ký' }, fTen(), fNgay()
+      ].filter(Boolean),
+      sample: { doi_tuyen: 'Bắn cung', so_qd: '125', so_tb: '25', dip: 'Tết Nguyên đán năm 2027', ngay_ve: '2027-02-03', ngay_tt: '2027-02-12', ds: [{ ho_ten: 'Lê Văn Q' }, { ho_ten: 'Nguyễn Thị M', ngay_ve: '04/02/2027' }] },
+      fileName: function (d) { return 'To trinh nghi Le Tet - ' + (d.doi_tuyen || ''); },
+      build: function (d, S) {
+        const list = people(d);
+        const last = o.ban ? banRun(d) : S.phongNN;
+        const blocks = [
+          M.title('TỜ TRÌNH', [['Về việc HLV, VĐV đội ', team(d), ' về nghỉ ', Fd(d.dip)]], { rule: true }),
+          M.kinhGui([['- Ban Giám đốc ' + S.tenTrungTam + ';'], ['- ' + S.phongQLHL + ';'], ['- ', last, '.']]),
+          qdTapHuan(d, { cucTruong: true, taiTT: true }),
+          P(['Căn cứ Thông báo số ', docNo(d.so_tb, '/TB-HLTTQG'), ' ', FD(d.ngay_tb), ' về việc ', Fd(d.dip_tb), ';']),
+          P(['Nhằm tạo điều kiện cho HLV, VĐV được sắp xếp thời gian về ', Fd(d.noi_ve), ', thăm gia đình, Ban Huấn luyện kính đề nghị Ban Giám đốc Trung tâm, lãnh đạo ' + S.phongQLHL + ', ', last, ' xem xét, chấp thuận cho HLV, VĐV có tên sau nghỉ ', Fd(d.dip), ' theo thời gian sau (danh sách đính kèm).'])
+        ];
+        if (d.giu_che_do) blocks.push(P(['Đề nghị Trung tâm giữ nguyên chế độ tiền dinh dưỡng và chuyển vào tài khoản cá nhân của HLV, VĐV theo quy định.']));
+        blocks.push(
+          P(['Ban Huấn luyện cam kết phối hợp cùng địa phương quản lý chặt chẽ thời gian nghỉ phép của HLV, VĐV; yêu cầu các HLV, VĐV trở lại tập huấn đúng thời gian quy định, đảm bảo duy trì kỷ luật, thể lực và chất lượng chuyên môn theo kế hoạch huấn luyện chung của Trung tâm.']),
+          P(['Rất mong được sự chấp thuận của lãnh đạo.']),
+          P(['Trân trọng./.']),
+          M.sign([[cell(S.phongQLHLTat), cell('BAN HUẤN LUYỆN', d.ten_hlv || ' ')], [cell(o.ban ? BAN_UP(d) : S.phongNNTat), cell('KẾ TOÁN TRƯỞNG')], [cell('BAN GIÁM ĐỐC')]], { compact: true }),
+          M.pageBreak(),
+          M.appendixTitle([['DANH SÁCH ĐỘI TUYỂN ' + TEAM(d) + ' NGHỈ ' + upperRuns(d.dip, '……')]], ['(Kèm theo Tờ trình ', FD(d.ngay_vb), ' của Ban huấn luyện)']),
+          M.table({ head: [[{ text: 'STT', rowSpan: 2 }, { text: 'Họ và tên', rowSpan: 2 }, { text: 'Thời gian', colSpan: 2 }, { text: 'Ghi chú', rowSpan: 2 }], [{ text: 'Ngày về' }, { text: 'Ngày tập trung' }]],
+            widths: [10, 38, 18, 18, 16], align: ['center', 'left', 'center', 'center', 'left'],
+            rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.ngay_ve || U.fmtShort(d.ngay_ve) || '', p.ngay_tt || U.fmtShort(d.ngay_tt) || '', p.ghi_chu || '']; }) : emptyRows(5, 5) })
+        );
+        return { formCode: o.code, header: { left: orgCenter(S), leftAfter: [{ text: 'ĐỘI TUYỂN ' + TEAM(d), b: true }], date: placeDate(d, S) }, blocks: blocks, notes: [NOTE_1, NOTE_END] };
+      },
+      check: function (d) { const n = U.daysInclusive(d.ngay_ve, d.ngay_tt); return (n != null && n < 1) ? [{ level: 'error', msg: '“Ngày tập trung lại” phải sau “Ngày về”.' }] : []; }
+    });
+  }
+
+  /* ================= M27 — Báo cáo tổng kết công tác huấn luyện của BHL ================= */
+  T.push({
+    id: 'M27', code: 'M27', category: 'Báo cáo', target: 'Ban huấn luyện', approver: 'Lãnh đạo Trung tâm',
+    qdImport: { fields: ['so_qd', 'ngay_qd', 'doi_tuyen'], people: 'ds', peopleDefault: true },
+    title: 'Báo cáo tổng kết công tác huấn luyện năm của Ban huấn luyện',
+    description: 'Báo cáo tổng kết năm và phương hướng năm sau: thành phần đội, thuận lợi/khó khăn, chuyên môn, kết quả giải, đề xuất (8 bảng).',
+    fields: [
+      { group: 'Thông tin chung' },
+      fTeam, fQd[0], fQd[1],
+      { key: 'nam', label: 'Năm báo cáo', type: 'text', half: true, auto: function (d) { return String(U.year(d.ngay_vb) || new Date().getFullYear()); } },
+      { group: 'I. Tình hình chung' },
+      { key: 'ds', label: 'Bảng 1 — Danh sách đội (HLV, VĐV)', type: 'people', required: true, help: EXCEL_HELP + ' Cột ưu/khuyết điểm (Bảng 3) nhập qua Excel.', columns: [
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 },
+        { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 },
+        { key: 'gioi_tinh', label: 'Giới tính', type: 'select', options: ['Nam', 'Nữ'], w: 12 },
+        { key: 'chuc_danh', label: 'Chức danh', type: 'text', list: ['HLV trưởng', 'HLV', 'VĐV'], w: 16 },
+        { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 22 },
+        { key: 'tiep_tuc', label: 'Đề nghị tiếp tục năm sau', type: 'select', options: ['Có', 'Không'], w: 14 },
+        { key: 'uu_diem', label: 'Ưu điểm', type: 'text', hidden: true },
+        { key: 'khuyet_diem', label: 'Khuyết điểm', type: 'text', hidden: true },
+        { key: 'khac_phuc', label: 'Hướng khắc phục', type: 'text', hidden: true },
+        { key: 'du_bao', label: 'Dự báo', type: 'text', hidden: true }
+      ] },
+      { key: 'ds_thoi', label: 'Bảng 2 — VĐV thôi tập huấn trong năm', type: 'people', columns: [
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 }, { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 },
+        { key: 'chuc_danh', label: 'Chức danh', type: 'text', w: 14 }, { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 20 }, { key: 'ly_do', label: 'Lý do', type: 'text', w: 24 }
+      ] },
+      { key: 'thuan_loi', label: 'Thuận lợi', type: 'textarea', rows: 3 },
+      { key: 'kho_khan', label: 'Khó khăn', type: 'textarea', rows: 3 },
+      { group: 'II. Công tác giáo dục chính trị, tư tưởng' },
+      { key: 'giao_duc', label: 'Nội dung', type: 'textarea', rows: 3 },
+      { group: 'III. Công tác chuyên môn' },
+      { key: 'giai', label: 'Bảng 4 — Kết quả các giải tham gia', type: 'people', columns: [
+        { key: 'loai', label: 'Loại giải', type: 'select', options: ['Quốc tế', 'Trong nước'], w: 14 }, { key: 'ten_giai', label: 'Tên giải', type: 'text', w: 30 },
+        { key: 'hlv', label: 'Số HLV', type: 'text', w: 8 }, { key: 'vdv', label: 'Số VĐV', type: 'text', w: 8 }, { key: 'thoi_gian', label: 'Thời gian', type: 'text', w: 14 },
+        { key: 'dia_diem', label: 'Địa điểm', type: 'text', w: 16 }, { key: 'hcv', label: 'HCV', type: 'text', w: 6 }, { key: 'hcb', label: 'HCB', type: 'text', w: 6 }, { key: 'hcd', label: 'HCĐ', type: 'text', w: 6 }
+      ] },
+      { key: 'thanh_tich', label: 'Bảng 5 — VĐV có thành tích', type: 'people', columns: [
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 34 }, { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 26 }, { key: 'thanh_tich', label: 'Thành tích', type: 'text', w: 40 }
+      ] },
+      { group: 'IV – V. Sinh hoạt, vấn đề khác' },
+      { key: 'sinh_hoat', label: 'IV. Các mặt sinh hoạt ăn ở của VĐV', type: 'textarea', rows: 3 },
+      { key: 'van_de_khac', label: 'V. Các vấn đề khác', type: 'textarea', rows: 2 },
+      { group: 'VI. Đề xuất, kiến nghị' },
+      { key: 'de_xuat_thoi', label: 'Bảng 6 — Đề nghị thôi tập huấn', type: 'people', columns: [
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 }, { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 }, { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 20 },
+        { key: 'tham_nien', label: 'Thâm niên tập luyện', type: 'text', w: 14 }, { key: 'ly_do', label: 'Lý do thôi tập huấn', type: 'text', w: 24 }
+      ] },
+      { key: 'bo_sung', label: 'Bảng 7 — Đề nghị bổ sung VĐV', type: 'people', columns: [
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 }, { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 }, { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 20 },
+        { key: 'ghi_chu', label: 'Ghi chú', type: 'text', w: 16 }, { key: 'thanh_tich', label: 'Thành tích', type: 'text', w: 22 }
+      ] },
+      { key: 'kien_nghi', label: 'Kiến nghị', type: 'textarea', rows: 3 },
+      { group: 'Ký' }, fTen('Họ tên HLV trưởng'), fNgay()
+    ],
+    sample: { doi_tuyen: 'Bơi lội', so_qd: '125', nam: '2026', ds: [{ ho_ten: 'Lê Văn Q', nam_sinh: '1980', gioi_tinh: 'Nam', chuc_danh: 'HLV trưởng', don_vi: 'TP. Hồ Chí Minh', tiep_tuc: 'Có' }, { ho_ten: 'Nguyễn Văn A', nam_sinh: '2005', gioi_tinh: 'Nam', chuc_danh: 'VĐV', don_vi: 'Đồng Nai', tiep_tuc: 'Có' }, { ho_ten: 'Trần Thị B', nam_sinh: '2006', gioi_tinh: 'Nữ', chuc_danh: 'VĐV', don_vi: 'Hà Nội', tiep_tuc: 'Có' }],
+      giai: [{ loai: 'Quốc tế', ten_giai: 'Vô địch Đông Nam Á', hlv: '1', vdv: '2', thoi_gian: '6/2026', dia_diem: 'Thái Lan', hcv: '1', hcb: '0', hcd: '1' }, { loai: 'Trong nước', ten_giai: 'Vô địch quốc gia', hlv: '1', vdv: '2', thoi_gian: '9/2026', dia_diem: 'Hà Nội', hcv: '2', hcb: '1', hcd: '0' }],
+      thanh_tich: [{ ho_ten: 'Nguyễn Văn A', don_vi: 'Đồng Nai', thanh_tich: 'HCV 100m tự do – Vô địch Đông Nam Á' }] },
+    fileName: function (d) { return 'Bao cao tong ket BHL - ' + (d.doi_tuyen || ''); },
+    build: function (d, S) {
+      const nam = d.nam || String(U.year(d.ngay_vb) || new Date().getFullYear()), namSau = String((+nam || new Date().getFullYear()) + 1);
+      const list = people(d), thoi = people(d, 'ds_thoi'), giaiL = people(d, 'giai'), tt = people(d, 'thanh_tich'), dxt = people(d, 'de_xuat_thoi'), bs = people(d, 'bo_sung');
+      const c = countRoles(list), vdvL = list.filter(function (p) { return !isHLV(p); });
+      const text = function (v, ph) { const a = String(v || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); return a.length ? a.map(function (x) { return P([x]); }) : [P([F('', ph || '……………………………………………………')])]; };
+      const H = function (t) { return P([{ text: t, b: true }], { keepNext: true }); };
+      const cap = function (t) { return P([{ text: t, i: true, b: true }], { indent: false, align: 'left', size: 13, after: 3, keepNext: true }); };
+      const n = function (v) { return parseInt(v, 10) || 0; };
+      const sum = function (arr, k) { return arr.reduce(function (a, p) { return a + n(p[k]); }, 0); };
+      const blocks = [
+        M.title('BÁO CÁO', [['TỔNG KẾT CÔNG TÁC HUẤN LUYỆN NĂM ' + nam], ['PHƯƠNG HƯỚNG NHIỆM VỤ NĂM ' + namSau]], { rule: true }),
+        qdTapHuan(d, { cucTruong: true, taiTT: true }),
+        P(['Căn cứ kế hoạch huấn luyện năm ' + nam + ' đã được Lãnh đạo ' + S.tenTrungTam + ' phê duyệt. Qua quá trình tổ chức thực hiện theo kế hoạch huấn luyện, Ban huấn luyện (BHL) xin báo cáo tổng kết công tác huấn luyện năm ' + nam + ' như sau:']),
+        H('I. TÌNH HÌNH CHUNG'), H('1. Thành phần đội'),
+        P(['Theo Quyết định của Cục TDTTVN, đội tuyển ', team(d), ' tập huấn tại ' + S.tenTrungTam + ' gồm có ' + (list.length ? withNum(c.hlv) + ' HLV và ' + withNum(c.vdv) + ' VĐV' : '…… HLV và …… VĐV') + ', thành phần đội như sau:']),
+        cap('Bảng 1. Danh sách đội'),
+        M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Chức danh' }, { text: 'Đơn vị' }]], widths: [8, 36, 14, 16, 26], rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.chuc_danh || '', p.don_vi || '']; }) : emptyRows(2, 5) }),
+        cap('Bảng 2. Danh sách VĐV thôi tập huấn'),
+        M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Chức danh' }, { text: 'Đơn vị' }, { text: 'Lý do' }]], widths: [7, 28, 11, 13, 19, 22], rows: thoi.length ? thoi.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.chuc_danh || '', p.don_vi || '', p.ly_do || '']; }) : [['', 'Không có', '', '', '', '']] }),
+        H('2. Thuận lợi và khó khăn'), P([{ text: 'a. Thuận lợi:', i: true }])
+      ];
+      text(d.thuan_loi).forEach(function (x) { blocks.push(x); });
+      blocks.push(P([{ text: 'b. Khó khăn:', i: true }]));
+      text(d.kho_khan).forEach(function (x) { blocks.push(x); });
+      blocks.push(H('II. CÔNG TÁC GIÁO DỤC CHÍNH TRỊ, TƯ TƯỞNG'));
+      text(d.giao_duc).forEach(function (x) { blocks.push(x); });
+      blocks.push(H('III. CÔNG TÁC CHUYÊN MÔN'), cap('Bảng 3. Đánh giá VĐV'),
+        M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Ưu điểm' }, { text: 'Khuyết điểm' }, { text: 'Hướng khắc phục' }, { text: 'Dự báo' }]], widths: [7, 25, 17, 17, 17, 17], rows: vdvL.length ? vdvL.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.uu_diem || '', p.khuyet_diem || '', p.khac_phuc || '', p.du_bao || '']; }) : emptyRows(2, 6) }),
+        cap('Bảng 4. Kết quả các giải tham gia trong năm ' + nam));
+      const gRows = [];
+      const qt = giaiL.filter(function (g) { return g.loai !== 'Trong nước'; }), tn = giaiL.filter(function (g) { return g.loai === 'Trong nước'; });
+      const gr = function (arr) { return (arr.length ? arr : [{}]).map(function (g, i) { return [String(i + 1), g.ten_giai || '', g.hlv || '', g.vdv || '', g.thoi_gian || '', g.dia_diem || '', g.hcv || '', g.hcb || '', g.hcd || '']; }); };
+      const tot = function (arr, label) { return { b: true, cells: [{ runs: label, span: 6, align: 'center' }, String(sum(arr, 'hcv')), String(sum(arr, 'hcb')), String(sum(arr, 'hcd'))] }; };
+      gRows.push({ cells: [{ runs: 'I', align: 'center' }, { runs: 'Quốc tế', span: 8, align: 'left' }], b: true });
+      gr(qt).forEach(function (r) { gRows.push(r); });
+      gRows.push(tot(qt, 'Cộng I'));
+      gRows.push({ cells: [{ runs: 'II', align: 'center' }, { runs: 'Trong nước', span: 8, align: 'left' }], b: true });
+      gr(tn).forEach(function (r) { gRows.push(r); });
+      gRows.push(tot(tn, 'Cộng II'));
+      gRows.push(tot(giaiL, 'Tổng cộng I + II'));
+      blocks.push(M.table({ size: 12, head: [[{ text: 'Số TT', rowSpan: 2 }, { text: 'Tên giải', rowSpan: 2 }, { text: 'HLV', rowSpan: 2 }, { text: 'VĐV', rowSpan: 2 }, { text: 'Thời gian', rowSpan: 2 }, { text: 'Địa điểm', rowSpan: 2 }, { text: 'Thành tích', colSpan: 3 }], [{ text: 'HCV' }, { text: 'HCB' }, { text: 'HCĐ' }]],
+        widths: [7, 29, 7, 7, 12, 14, 8, 8, 8], align: ['center', 'left', 'center', 'center', 'center', 'center', 'center', 'center', 'center'], rows: gRows }));
+      blocks.push(cap('Bảng 5. Các VĐV tham gia giải có thành tích'),
+        M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Đơn vị' }, { text: 'Thành tích' }]], widths: [8, 30, 22, 40], rows: tt.length ? tt.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.don_vi || '', p.thanh_tich || '']; }) : emptyRows(2, 4) }),
+        H('IV. CÁC MẶT SINH HOẠT ĂN Ở CỦA VẬN ĐỘNG VIÊN'));
+      text(d.sinh_hoat).forEach(function (x) { blocks.push(x); });
+      blocks.push(H('V. CÁC VẤN ĐỀ KHÁC'));
+      text(d.van_de_khac).forEach(function (x) { blocks.push(x); });
+      const tiep = list.filter(function (p) { return p.tiep_tuc !== 'Không'; });
+      blocks.push(H('VI. ĐỀ XUẤT, KIẾN NGHỊ'), H('1. Đề xuất'), cap('Bảng 6. Danh sách đề nghị thôi tập huấn'),
+        M.table({ head: [[{ text: 'STT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Đơn vị' }, { text: 'Thâm niên tập luyện' }, { text: 'Lý do thôi tập huấn' }]], widths: [7, 26, 11, 19, 13, 24], rows: dxt.length ? dxt.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.don_vi || '', p.tham_nien || '', p.ly_do || '']; }) : [['', 'Không có', '', '', '', '']] }),
+        cap('Bảng 7. Danh sách đề nghị bổ sung VĐV năm ' + namSau),
+        M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Đơn vị' }, { text: 'Ghi chú' }, { text: 'Thành tích ' + nam }]], widths: [7, 28, 11, 20, 14, 20], rows: bs.length ? bs.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.don_vi || '', p.ghi_chu || '', p.thanh_tich || '']; }) : [['', 'Không có', '', '', '', '']] }),
+        cap('Bảng 8. Danh sách HLV, VĐV tiếp tục đề nghị tập huấn năm ' + namSau),
+        M.table({ head: [[{ text: 'TT', rowSpan: 2 }, { text: 'Họ và tên', rowSpan: 2 }, { text: 'Năm sinh', colSpan: 2 }, { text: 'Chức danh', rowSpan: 2 }, { text: 'Đơn vị', rowSpan: 2 }, { text: 'Ghi chú', rowSpan: 2 }], [{ text: 'Nam' }, { text: 'Nữ' }]],
+          widths: [7, 29, 10, 10, 14, 20, 10], rows: tiep.length ? tiep.map(function (p, i) { const nu = p.gioi_tinh === 'Nữ'; return [String(i + 1), p.ho_ten || '', nu ? '' : (p.nam_sinh || ''), nu ? (p.nam_sinh || '') : '', p.chuc_danh || '', p.don_vi || '', '']; }) : emptyRows(2, 7) }),
+        H('2. Kiến nghị'));
+      text(d.kien_nghi).forEach(function (x) { blocks.push(x); });
+      blocks.push(P(['Trên đây là báo cáo tổng kết công tác huấn luyện năm ' + nam + ' và phương hướng nhiệm vụ năm ' + namSau + ' của đội tuyển ', team(d), ' tập huấn tại ' + S.tenTrungTam + '. Kính mong các cấp lãnh đạo quan tâm, xem xét, tạo điều kiện và có ý kiến chỉ đạo để BHL hoàn thành tốt hơn nhiệm vụ công tác./.']),
+        M.sign([[cell(['Ý KIẾN CỦA', 'LÃNH ĐẠO TRUNG TÂM']), cell(['TM. BAN HUẤN LUYỆN', 'HLV TRƯỞNG'], d.ten_hlv || ' ')]]),
+        P([{ text: 'Nơi nhận:', b: true, i: true }], { indent: false, align: 'left', size: 12, after: 0 }),
+        P(['- BGĐ Trung tâm (để báo cáo);'], { indent: false, align: 'left', size: 11, after: 0 }),
+        P(['- Phòng QLHL&CTCT (lưu);'], { indent: false, align: 'left', size: 11, after: 0 }),
+        P(['- Lưu BHL.'], { indent: false, align: 'left', size: 11, after: 0 }));
+      return { formCode: 'M27', header: { left: orgTeam(S, d), date: placeDate(d, S) }, blocks: blocks, notes: [NOTE_1, NOTE_END] };
+    }
+  });
+
+  tiepNhan({ id: 'M19', code: 'M19', ban: true, sibling: 'M26' });
+  deXuat({ id: 'M20', code: 'M20', cuc: false });
+  deXuat({ id: 'M21', code: 'M21', cuc: true });
+  keHoach({ id: 'M22', code: 'M22', ban: false, sibling: 'M23' });
+  keHoach({ id: 'M23', code: 'M23', ban: true, sibling: 'M22' });
+  nghiLe({ id: 'M24', code: 'M24', ban: true, sibling: 'M25' });
+  nghiLe({ id: 'M25', code: 'M25', ban: false, sibling: 'M24' });
+  tiepNhan({ id: 'M26', code: 'M26', ban: false, sibling: 'M19' });
+  // Sắp xếp M17 → M27 theo thứ tự mã
+  (function () {
+    const idx = T.findIndex(function (t) { return t.id === 'M17'; });
+    if (idx < 0) return;
+    const tail = T.splice(idx).sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+    tail.forEach(function (t) { T.push(t); });
+  })();
+
   const KY_FIELDS = [
     { group: 'Người ký, người soạn' },
     { key: 'nguoi_ky', label: 'Người ký', type: 'signer' },

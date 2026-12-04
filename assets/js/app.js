@@ -529,6 +529,7 @@
         const cells = document.createElement('div');
         cells.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px';
         f.columns.forEach(function (c) {
+          if (c.hidden) return; // cột chi tiết: nhập qua Excel
           let el;
           if (c.type === 'select') {
             el = document.createElement('select');
@@ -570,14 +571,77 @@
       paste.type = 'button'; paste.className = 'btn ghost sm'; paste.textContent = 'Dán từ Excel';
       paste.title = 'Dán nhiều dòng từ Excel/Google Sheets (các cột theo đúng thứ tự)';
       paste.addEventListener('click', function () { pasteRows(f, list, draw); });
-      foot.appendChild(add); foot.appendChild(paste);
+      const xdl = document.createElement('button');
+      xdl.type = 'button'; xdl.className = 'btn ghost sm'; xdl.textContent = 'Tải Excel mẫu';
+      xdl.title = 'Tải file Excel có sẵn các cột của danh sách này (kèm dữ liệu đang có) để điền';
+      xdl.addEventListener('click', function () { excelDownload(f, list); });
+      const xup = document.createElement('label');
+      xup.className = 'btn ghost sm'; xup.textContent = 'Nhập từ Excel'; xup.title = 'Chọn file Excel (.xlsx) đã điền theo mẫu';
+      const xin = document.createElement('input'); xin.type = 'file'; xin.accept = '.xlsx,.csv'; xin.hidden = true;
+      xin.addEventListener('change', function () { const fl = xin.files[0]; xin.value = ''; if (fl) excelImport(f, list, draw, fl); });
+      xup.appendChild(xin);
+      foot.appendChild(add); foot.appendChild(paste); foot.appendChild(xdl); foot.appendChild(xup);
       const info = document.createElement('span'); info.className = 'muted'; info.style.fontSize = '12px';
-      info.textContent = list.length ? list.length + ' dòng' : 'Chưa có dòng nào';
+      const hid = f.columns.filter(function (c) { return c.hidden; }).length;
+      info.textContent = (list.length ? list.length + ' dòng' : 'Chưa có dòng nào') + (hid ? ' · ' + hid + ' cột chi tiết nhập qua Excel' : '');
       foot.appendChild(info);
       box.appendChild(foot);
     }
     draw();
     return box;
+  }
+
+  /* ----- Danh sách <-> Excel (dùng chung cho mọi danh sách) ----- */
+  function excelDownload(f, list) {
+    const X = window.XLSX_LITE, t = tpl();
+    const head = ['STT'].concat(f.columns.map(function (c) { return c.label; }));
+    const rows = list.map(function (r, i) { return [String(i + 1)].concat(f.columns.map(function (c) { return r[c.key] == null ? '' : String(r[c.key]); })); });
+    const guide = [['HƯỚNG DẪN'], [''], ['1. Điền mỗi người một dòng ở trang “Danh sách”, giữ nguyên dòng tiêu đề và thứ tự cột.'],
+      ['2. Lưu file dạng .xlsx rồi bấm “Nhập từ Excel” trên phần mềm.'], [''], ['Cột', 'Giá trị hợp lệ / ghi chú']]
+      .concat(f.columns.map(function (c) { return [c.label, c.type === 'select' ? c.options.filter(Boolean).join(' / ') : (c.type === 'year' ? 'Năm 4 chữ số, VD 2005' : (c.note || ''))]; }));
+    U.download(X.write([
+      { name: 'Danh sách', rows: [head].concat(rows), widths: [6].concat(f.columns.map(function (c) { return Math.max(10, Math.min(40, (c.w || 20) * 0.9)); })), header: true, freeze: true, grid: true, blankRows: 30 },
+      { name: 'Hướng dẫn', rows: guide, widths: [34, 70], boldRows: [0, 5] }
+    ]), safeName(t.code + ' - ' + f.label) + '.xlsx');
+  }
+  async function excelImport(f, list, draw, file) {
+    const X = window.XLSX_LITE;
+    let rows;
+    try {
+      if (/\.csv$/i.test(file.name)) rows = X.readCSV(await U.readFileAsText(file));
+      else rows = X.read(await U.readFileAsArrayBuffer(file));
+    } catch (e) { toast('Không đọc được file Excel: ' + e.message, true); return; }
+    const fold = function (v) { return U.fold(String(v == null ? '' : (v && v.date ? U.toISO(v.date) : v)).split('\n')[0]).replace(/[^a-z0-9]/g, ''); };
+    const keys = f.columns.map(function (c) { return fold(c.label); });
+    const hi = rows.findIndex(function (r) { return (r || []).filter(function (c) { return keys.indexOf(fold(c)) >= 0; }).length >= Math.min(2, keys.length); });
+    if (hi < 0) { toast('Không thấy dòng tiêu đề khớp các cột của danh sách. Dùng “Tải Excel mẫu” để có đúng mẫu.', true); return; }
+    const map = {};
+    rows[hi].forEach(function (h, ci) { const k = keys.indexOf(fold(h)); if (k >= 0 && map[k] == null) map[k] = ci; });
+    const cellStr = function (v) { if (v == null) return ''; if (typeof v === 'object' && v.date) return U.fmtShort(U.toISO(v.date)); return String(v).trim(); };
+    const out = [];
+    for (let r = hi + 1; r < rows.length; r++) {
+      const row = rows[r] || [], o = {};
+      let any = false;
+      f.columns.forEach(function (c, k) {
+        let v = map[k] != null ? cellStr(row[map[k]]) : '';
+        if (c.type === 'select' && v) { const m = c.options.find(function (x) { return U.fold(x) === U.fold(v); }); v = m != null ? m : v; }
+        if (c.type === 'select' && !v) v = c.options[0];
+        if (v && !(c.type === 'select' && v === c.options[0] && !(map[k] != null && cellStr(row[map[k]])))) any = true;
+        o[c.key] = v;
+      });
+      if (any) out.push(o);
+    }
+    if (!out.length) { toast('File không có dòng dữ liệu nào.', true); return; }
+    let mode = 'replace';
+    if (list.length) {
+      const r = await dialog('<h3>Nhập ' + out.length + ' dòng từ Excel</h3><p>Danh sách đang có ' + list.length + ' dòng.</p>', [{ label: 'Huỷ', value: 'cancel' }, { label: 'Thêm vào cuối', value: 'append' }, { label: 'Thay toàn bộ', value: 'replace', primary: true }]);
+      if (r === 'cancel') return;
+      mode = r;
+    }
+    if (mode === 'replace') list.length = 0;
+    out.forEach(function (o) { list.push(o); });
+    draw(); onChange(f.key, list);
+    toast('Đã nhập ' + out.length + ' dòng từ Excel.');
   }
 
   async function pasteRows(f, list, draw) {
@@ -765,14 +829,16 @@
   const PAGE_PX = 210 / 25.4 * 96;
   function fitZoom() {
     const scroll = $('#preview-scroll'), wrap = $('#pages-wrap'), pages = $('#pages');
+    // trang ngang rộng 297 mm: vừa khung theo trang rộng nhất
+    const PW = $$('#pages .page.land').length ? 297 / 25.4 * 96 : PAGE_PX;
     if (!scroll.offsetParent && !scroll.clientWidth) return;
     let s;
-    if (st.zoom === 'fit') s = Math.min(1.1, Math.max(0.3, (scroll.clientWidth - 24) / PAGE_PX));
+    if (st.zoom === 'fit') s = Math.min(1.1, Math.max(0.3, (scroll.clientWidth - 24) / PW));
     else s = st.zoom;
     wrap.style.transform = 'scale(' + s + ')';
-    wrap.style.width = PAGE_PX + 'px';
+    wrap.style.width = PW + 'px';
     wrap.style.height = (pages.offsetHeight * s) + 'px';
-    wrap.style.marginLeft = Math.max(0, (scroll.clientWidth - PAGE_PX * s) / 2) + 'px';
+    wrap.style.marginLeft = Math.max(0, (scroll.clientWidth - PW * s) / 2) + 'px';
     wrap.style.marginRight = '0';
     $('#zoom-val').textContent = st.zoom === 'fit' ? 'Vừa khung' : Math.round(s * 100) + '%';
     st.lastScale = s;

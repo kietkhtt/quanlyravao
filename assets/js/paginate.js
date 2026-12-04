@@ -7,6 +7,8 @@
   'use strict';
   const MM = 96 / 25.4;
   const CONTENT_H = (297 - 40) * MM; // lề trên 20 mm, lề dưới 20 mm
+  const LAND_H = (210 - 40) * MM;    // trang ngang
+  function contentH(page) { return page.classList.contains('land') ? LAND_H : CONTENT_H; }
   const EPS = 1.5;
 
   function flowKids(page) {
@@ -69,7 +71,7 @@
     let page = root.querySelector('.page');
     while (page && guard++ < 200) {
       const padTop = parseFloat(getComputedStyle(page).paddingTop) || 0;
-      const limit = padTop + CONTENT_H + EPS;
+      const limit = padTop + contentH(page) + EPS;
       const kids = flowKids(page);
       let ci = kids.findIndex(function (el) { return bottomOf(el) > limit; });
       if (ci < 0) { page = page.nextElementSibling; continue; }
@@ -93,6 +95,15 @@
         if (prev.tagName === 'P' && prev.classList.contains('kn2') && linesOf(prev) >= 4) { start = splitPara(prev, linesOf(prev) - 2); break; }
         start = prev; prev = start.previousElementSibling;
       }
+      // Khối ký kéo theo dòng cuối của bảng ngay phía trên (không để chữ ký đứng một mình)
+      if (prev && prev.classList.contains('kn-last') && prev.tBodies && prev.tBodies[0] && /d-sign/.test(start.className)) {
+        const rws = prev.tBodies[0].rows;
+        if (rws.length >= 2) start = splitTable(prev, rws.length - 1);
+        else if (flowKids(page).indexOf(prev) > 0) start = prev;
+      }
+      // sau khi kéo theo bảng: tiêu đề mục ngay trên bảng cũng đi cùng
+      prev = start.previousElementSibling;
+      while (prev && isKeepNext(prev) && flowKids(page).indexOf(prev) > 0) { start = prev; prev = start.previousElementSibling; }
       const all = flowKids(page);
       const si = all.indexOf(start);
       if (si <= 0) { page = page.nextElementSibling; continue; } // không thể đẩy cả trang: để nguyên
@@ -134,7 +145,7 @@
       const kids = flowKids(p);
       if (!kids.length) return false;
       const used = bottomOf(kids[kids.length - 1]) - (parseFloat(getComputedStyle(p).paddingTop) || 0);
-      return used < CONTENT_H * 0.4;
+      return used < contentH(p) * 0.4;
     });
   }
 

@@ -462,7 +462,7 @@
     const reOrg = /((?:Trung tâm|Sở|Câu lạc bộ|Trường|Liên đoàn|Ban)\s[^.;:]{5,140}?)\s+(?:kính|trân trọng|xin)\s+(?:đề nghị|đề xuất|báo cáo)/g;
     let om, org = '';
     while ((om = reOrg.exec(flat))) { if (!/quốc gia\s*$/i.test(om[1]) && !/Huấn luyện thể thao quốc gia/i.test(om[1])) org = om[1].replace(/^.*\b(Trung tâm|Sở|Câu lạc bộ|Trường|Liên đoàn)\b/, '$1'); }
-    out.kinh_gui = fixWords((org || orgFromHeader(text.split('\n'))).replace(/\s+/g, ' ').trim());
+    out.don_vi_gui = out.kinh_gui = fixWords((org || orgFromHeader(text.split('\n'))).replace(/\s+/g, ' ').trim());
     out.doi_tuyen = sportFrom(flat);
     out.tu_ngay = base.tu_ngay || ''; out.den_ngay = base.den_ngay || '';
     // Nội dung xin về: tham dự giải … hoặc nội dung khác (chỉ tìm trong phần nội dung, sau "Kính gửi")
@@ -480,8 +480,8 @@
 
   /* ---------- Hộp thoại ---------- */
   const LABELS = { so_qd: 'Số QĐ tập huấn (phần số)', ngay_qd: 'Ngày QĐ', doi_tuyen: 'Đội tuyển', tu_ngay: 'Tập huấn từ ngày', den_ngay: 'Đến ngày', dia_diem: 'Địa điểm',
-    kinh_gui: 'Đơn vị đề nghị (Kính gửi)', so_cv_den: 'Số công văn đến', ngay_cv_den: 'Ngày công văn đến', ten_giai: 'Tên giải (nếu xin về thi đấu)', noi_dung_ve: 'Nội dung xin về (nếu không phải giải)' };
-  const WIDE = { kinh_gui: 1, dia_diem: 1, ten_giai: 1, noi_dung_ve: 1 };
+    kinh_gui: 'Đơn vị đề nghị (Kính gửi)', don_vi_gui: 'Đơn vị gửi công văn', so_cv_den: 'Số công văn đến', ngay_cv_den: 'Ngày công văn đến', ten_giai: 'Tên giải (nếu xin về thi đấu)', noi_dung_ve: 'Nội dung xin về (nếu không phải giải)' };
+  const WIDE = { kinh_gui: 1, don_vi_gui: 1, dia_diem: 1, ten_giai: 1, noi_dung_ve: 1 };
 
   async function open(A) {
     const t = A.getTpl(A.st.tplId);
@@ -511,7 +511,7 @@
     const info = isCV ? parseCV(res.text) : parse(res.text);
     const fields = cfg.fields;
     const found = fields.filter(function (k) { return info[k]; }).length;
-    const peopleTxt = info.people.map(function (p) { return [p.ho_ten, p.nam_sinh, p.don_vi, p.chuc_danh].join(' | '); }).join('\n');
+    const peopleTxt = info.people.map(function (p) { return [p.ho_ten, p.nam_sinh, p.don_vi, p.chuc_danh, p.gioi_tinh || ''].join(' | '); }).join('\n');
     const keyMiss = isCV ? !info.so_cv_den || !info.ngay_cv_den : !info.so_qd || !info.ngay_qd;
     const fileUrl = URL.createObjectURL(file);
     setTimeout(function () { URL.revokeObjectURL(fileUrl); }, 30 * 60 * 1000);
@@ -524,7 +524,7 @@
         const isDate = /ngay|tu_ngay|den_ngay/.test(k);
         return '<div' + (WIDE[k] ? ' style="grid-column:1/-1"' : '') + '><label class="lbl" for="qd-' + k + '">' + U.esc(LABELS[k] || k) + '</label><input type="' + (isDate ? 'date' : 'text') + '" id="qd-' + k + '" value="' + U.esc(info[k] || '') + '"' + (info[k] ? '' : ' style="background:var(--warn-soft)" placeholder="Không tìm thấy — nhập tay"') + '></div>';
       }).join('') + '</div>' +
-      (cfg.people ? '<label class="check" style="margin-top:4px"><input type="checkbox" id="qd-usepeople"' + (cfg.peopleDefault && info.people.length ? ' checked' : '') + '><span>Điền danh sách HLV, VĐV vào mẫu (mỗi dòng: Họ tên | Năm sinh | Đơn vị | Chức danh)</span></label>' +
+      (cfg.people ? '<label class="check" style="margin-top:4px"><input type="checkbox" id="qd-usepeople"' + (cfg.peopleDefault && info.people.length ? ' checked' : '') + '><span>Điền danh sách HLV, VĐV vào mẫu (mỗi dòng: Họ tên | Năm sinh | Đơn vị | Chức danh | Giới tính)</span></label>' +
         '<textarea id="qd-people" rows="7" style="font-family:ui-monospace,Consolas,monospace;font-size:12.5px">' + U.esc(peopleTxt) + '</textarea>' : '') +
       '<label class="check"><input type="checkbox" id="qd-overwrite"' + (isCV ? ' checked' : '') + '><span>Ghi đè cả những ô đã nhập trước đó</span></label>' +
       '<details><summary class="muted" style="cursor:pointer">Xem toàn bộ chữ đọc được</summary><textarea rows="8" readonly style="font-size:12px">' + U.esc(res.text) + '</textarea></details>';
@@ -553,6 +553,10 @@
           if (keys.indexOf('don_vi') >= 0) o.don_vi = p[2] || '';
           if (keys.indexOf('chuc_danh') >= 0) o.chuc_danh = p[3] || '';
           if (keys.indexOf('vai_tro') >= 0) o.vai_tro = /hlv|huấn/i.test(p[3] || '') ? 'HLV' : 'VĐV';
+          if (keys.indexOf('chuc_vu') >= 0) o.chuc_vu = p[3] || '';
+          if (keys.indexOf('ngay_sinh') >= 0 && keys.indexOf('nam_sinh') < 0) o.ngay_sinh = p[1] || '';
+          if (keys.indexOf('gioi_tinh') >= 0 && p[4]) o.gioi_tinh = /n[ữu]/i.test(p[4]) ? 'Nữ' : 'Nam';
+          if (keys.indexOf('mon') >= 0) o.mon = (document.getElementById('qd-doi_tuyen') || {}).value || info.doi_tuyen || '';
           return o;
         });
       if (rows.length && (over || !(d[cfg.people] || []).length)) { d[cfg.people] = rows; n++; }
