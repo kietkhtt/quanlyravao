@@ -559,7 +559,24 @@
           if (keys.indexOf('mon') >= 0) o.mon = (document.getElementById('qd-doi_tuyen') || {}).value || info.doi_tuyen || '';
           return o;
         });
-      if (rows.length && (over || !(d[cfg.people] || []).length)) { d[cfg.people] = rows; n++; }
+      if (cfg.split) {
+        // chia vào các mục HLV / y tế / VĐV theo chức danh
+        const grp = { hlv: [], yte: [], vdv: [] };
+        const raw = document.getElementById('qd-people').value.split('\n').map(function (l) { return l.split('|').map(function (x) { return x.trim(); }); }).filter(function (q) { return q[0]; });
+        rows.forEach(function (o, k) {
+          const cd = (raw[k] && raw[k][3]) || '';
+          const g = /y tế|bác sĩ|y sĩ|săn sóc/i.test(cd) ? 'yte' : (/hlv|huấn luyện/i.test(cd) ? 'hlv' : 'vdv');
+          const o2 = Object.assign({}, o);
+          if (g === 'hlv') o2.chuc_danh = /trưởng/i.test(cd) ? 'HLV trưởng' : 'HLV';
+          else if (g === 'yte') o2.chuc_danh = /bác sĩ/i.test(cd) ? 'Bác sĩ' : 'Nhân viên y tế';
+          else delete o2.chuc_danh;
+          grp[g].push(o2);
+        });
+        Object.keys(grp).forEach(function (g) {
+          const key = cfg.split[g]; if (!key || !grp[g].length) return;
+          d[key] = (over || !(d[key] || []).length) ? grp[g] : (d[key] || []).concat(grp[g]); n++;
+        });
+      } else if (rows.length && (over || !(d[cfg.people] || []).length)) { d[cfg.people] = rows; n++; }
       else if (rows.length) { d[cfg.people] = (d[cfg.people] || []).concat(rows); n++; }
     }
     A.afterImport();

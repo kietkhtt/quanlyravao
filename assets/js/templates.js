@@ -1732,7 +1732,7 @@
   function deXuat(o) {
     T.push({
       id: o.id, code: o.code, category: 'Tờ trình', target: 'Ban huấn luyện', approver: o.cuc ? 'Cục TDTT Việt Nam' : 'Lãnh đạo Trung tâm', sibling: o.sibling,
-      qdImport: { fields: ['doi_tuyen'], people: 'ds', peopleDefault: true },
+      qdImport: { fields: ['doi_tuyen'], people: 'ds_vdv', split: { hlv: 'ds_hlv', yte: 'ds_yte', vdv: 'ds_vdv' }, peopleDefault: true },
       title: 'Tờ trình đề xuất danh sách tập huấn (' + (o.cuc ? 'gửi Cục TDTT Việt Nam' : 'gửi Trung tâm') + ')',
       description: 'Ban huấn luyện đề xuất danh sách HLV, nhân viên y tế, VĐV tập huấn năm sau, kèm Phụ lục thông tin HLV, VĐV (khổ ngang).',
       fields: [
@@ -1740,40 +1740,64 @@
         fTeam,
         o.cuc ? { key: 'lien_doan', label: 'Liên đoàn (nếu có)', type: 'text', placeholder: 'VD: Liên đoàn Bơi lội Việt Nam' } : null,
         { key: 'nam', label: 'Năm đề xuất tập huấn', type: 'text', half: true, placeholder: 'VD: 2027', auto: function () { return String(new Date().getFullYear() + 1); } },
-        { group: 'Danh sách đề xuất' },
-        { key: 'ds', label: 'HLV, nhân viên y tế, VĐV', type: 'people', required: true, help: EXCEL_HELP + ' Các cột Phụ lục (trình độ, thâm niên, chiều cao, ưu/khuyết điểm…) nhập qua Excel.', columns: [
+        { group: 'Thông tin Huấn luyện viên (Bảng phụ lục 1)' },
+        { key: 'ds_hlv', label: 'Huấn luyện viên', type: 'people', help: EXCEL_HELP, columns: [
+          { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 },
+          { key: 'chuc_danh', label: 'Chức vụ', type: 'select', options: ['HLV trưởng', 'HLV'], w: 16 },
+          { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 },
+          { key: 'gioi_tinh', label: 'Giới tính', type: 'select', options: ['Nam', 'Nữ'], w: 12 },
+          { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 22 },
+          { key: 'ghi_chu', label: 'Ghi chú', type: 'select', options: ['Tiếp tục', 'Bổ sung'], w: 14 },
+          { key: 'trinh_do', label: 'Trình độ chuyên môn (học vấn, chuyên ngành; văn bằng, chứng chỉ quốc tế khác)', type: 'text', w: 0, wide: true },
+          { key: 'tham_nien_hl', label: 'Thâm niên huấn luyện (từ năm)', type: 'text', w: 30, cap: true },
+          { key: 'thanh_tich_hl', label: 'Thành tích huấn luyện tốt nhất', type: 'text', w: 0, wide: true }
+        ] },
+        { group: 'Nhân viên y tế' },
+        { key: 'ds_yte', label: 'Nhân viên y tế', type: 'people', columns: [
+          { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 },
+          { key: 'chuc_danh', label: 'Chức danh', type: 'select', options: ['Bác sĩ', 'Nhân viên y tế'], w: 16 },
+          { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 },
+          { key: 'gioi_tinh', label: 'Giới tính', type: 'select', options: ['Nam', 'Nữ'], w: 12 },
+          { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 22 },
+          { key: 'ghi_chu', label: 'Ghi chú', type: 'select', options: ['Tiếp tục', 'Bổ sung'], w: 14 }
+        ] },
+        { group: 'Thông tin Vận động viên (Bảng phụ lục 2)' },
+        { key: 'ds_vdv', label: 'Vận động viên', type: 'people', help: 'Bấm “Chi tiết” ở từng VĐV để nhập thông tin phụ lục (chiều cao, cân nặng, giải triệu tập, ưu/khuyết điểm…). ' + EXCEL_HELP, columns: [
           { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 30 },
           { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 12 },
           { key: 'gioi_tinh', label: 'Giới tính', type: 'select', options: ['Nam', 'Nữ'], w: 12 },
           { key: 'don_vi', label: 'Đơn vị', type: 'unit', w: 22 },
-          { key: 'chuc_danh', label: 'Chức danh', type: 'text', list: ['HLV trưởng', 'HLV', 'Bác sĩ', 'Nhân viên y tế', 'VĐV'], w: 16 },
           { key: 'ghi_chu', label: 'Ghi chú', type: 'select', options: ['Tiếp tục', 'Bổ sung'], w: 14 },
-          { key: 'trinh_do', label: 'Trình độ chuyên môn (HLV)', type: 'text', hidden: true },
-          { key: 'tham_nien_hl', label: 'Thâm niên huấn luyện từ năm (HLV)', type: 'text', hidden: true, only: 'hlv' },
-          { key: 'thanh_tich_hl', label: 'Thành tích huấn luyện tốt nhất (HLV)', type: 'text', hidden: true, only: 'hlv' },
-          { key: 'chieu_cao', label: 'Chiều cao (m)', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'can_nang', label: 'Cân nặng (kg)', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'tham_nien', label: 'Thâm niên tập luyện từ năm', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'noi_dung', label: 'Nội dung thi đấu sở trường', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'hoc_van', label: 'Học văn hóa', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'tien_su', label: 'Tiền sử bệnh lý, chấn thương', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'giai', label: 'Giải triệu tập chuẩn bị tham dự', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'tg_dd', label: 'Thời gian, địa điểm giải', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'muc_tieu', label: 'Mục tiêu thành tích', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'uu_diem', label: 'Ưu điểm', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'khuyet_diem', label: 'Khuyết điểm', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'bien_phap', label: 'Biện pháp khắc phục', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'thanh_tich', label: 'Thành tích thi đấu tốt nhất năm nay', type: 'text', hidden: true, only: 'vdv' },
-          { key: 'du_bao', label: 'Dự báo thành tích năm sau', type: 'text', hidden: true, only: 'vdv' }
+          { key: 'chieu_cao', label: 'Chiều cao (m)', type: 'text', hidden: true },
+          { key: 'can_nang', label: 'Cân nặng (kg)', type: 'text', hidden: true },
+          { key: 'tham_nien', label: 'Thâm niên tập luyện (từ năm)', type: 'text', hidden: true },
+          { key: 'noi_dung', label: 'Nội dung thi đấu sở trường', type: 'text', hidden: true },
+          { key: 'hoc_van', label: 'Học văn hóa', type: 'text', hidden: true },
+          { key: 'tien_su', label: 'Tiền sử bệnh lý, chấn thương', type: 'text', hidden: true },
+          { key: 'giai', label: 'Giải triệu tập chuẩn bị tham dự', type: 'text', hidden: true },
+          { key: 'tg_dd', label: 'Thời gian, địa điểm giải', type: 'text', hidden: true },
+          { key: 'muc_tieu', label: 'Mục tiêu thành tích', type: 'text', hidden: true },
+          { key: 'uu_diem', label: 'Ưu điểm', type: 'text', hidden: true },
+          { key: 'khuyet_diem', label: 'Khuyết điểm', type: 'text', hidden: true },
+          { key: 'bien_phap', label: 'Biện pháp khắc phục', type: 'text', hidden: true },
+          { key: 'thanh_tich', label: 'Thành tích thi đấu tốt nhất năm nay', type: 'text', hidden: true },
+          { key: 'du_bao', label: 'Dự báo thành tích năm sau', type: 'text', hidden: true }
         ] },
-        { key: 'phu_luc', label: 'Kèm Phụ lục thông tin HLV, VĐV (khổ ngang)', type: 'check', default: true, help: 'Thông tin phụ lục nhập ở nút “Chi tiết” của từng người trong danh sách trên (HLV: trình độ, thâm niên, thành tích; VĐV: chiều cao, cân nặng, giải triệu tập, ưu/khuyết điểm…), hoặc nhập cả danh sách bằng Excel.' },
+        { key: 'phu_luc', label: 'Kèm Phụ lục thông tin HLV, VĐV (khổ ngang)', type: 'check', default: true, help: 'Bảng 1 (HLV) lấy từ mục “Thông tin Huấn luyện viên”; Bảng 2 (VĐV) lấy từ mục “Thông tin Vận động viên” (nút “Chi tiết”).' },
         { group: 'Ký' }, fTen('Họ tên HLV trưởng'), fNgay()
       ].filter(Boolean),
-      sample: { doi_tuyen: 'Bơi lội', nam: '2027', ds: [{ ho_ten: 'Lê Văn Q', nam_sinh: '1980', gioi_tinh: 'Nam', don_vi: 'TP. Hồ Chí Minh', chuc_danh: 'HLV trưởng', ghi_chu: 'Tiếp tục' }, { ho_ten: 'Phạm Thị Y', nam_sinh: '1990', gioi_tinh: 'Nữ', don_vi: 'Hà Nội', chuc_danh: 'Bác sĩ', ghi_chu: 'Bổ sung' }, { ho_ten: 'Nguyễn Văn A', nam_sinh: '2005', gioi_tinh: 'Nam', don_vi: 'Đồng Nai', chuc_danh: 'VĐV', ghi_chu: 'Tiếp tục' }] },
+      sample: { doi_tuyen: 'Bơi lội', nam: '2027', ds_hlv: [{ ho_ten: 'Lê Văn Q', nam_sinh: '1980', gioi_tinh: 'Nam', don_vi: 'TP. Hồ Chí Minh', chuc_danh: 'HLV trưởng', ghi_chu: 'Tiếp tục', trinh_do: 'Cử nhân Giáo dục thể chất', tham_nien_hl: '2005' }], ds_yte: [{ ho_ten: 'Phạm Thị Y', nam_sinh: '1990', gioi_tinh: 'Nữ', don_vi: 'Hà Nội', chuc_danh: 'Bác sĩ', ghi_chu: 'Bổ sung' }], ds_vdv: [{ ho_ten: 'Nguyễn Văn A', nam_sinh: '2005', gioi_tinh: 'Nam', don_vi: 'Đồng Nai', ghi_chu: 'Tiếp tục', chieu_cao: '1.80', can_nang: '72' }] },
       fileName: function (d) { return 'To trinh de xuat tap huan - ' + (d.doi_tuyen || ''); },
+      check: function (d) { return (people(d, 'ds_hlv').length + people(d, 'ds_yte').length + people(d, 'ds_vdv').length + people(d).length) ? [] : [{ level: 'warn', msg: 'Chưa có ai trong danh sách đề xuất (HLV, nhân viên y tế, VĐV).' }]; },
       build: function (d, S) {
-        const list = people(d), nam = d.nam || String(new Date().getFullYear() + 1), namTruoc = String((+nam || new Date().getFullYear() + 1) - 1);
-        const yte = list.filter(isYTe), hlv = list.filter(function (p) { return !isYTe(p) && isHLV(p); }), vdv = list.filter(function (p) { return !isYTe(p) && !isHLV(p); });
+        const nam = d.nam || String(new Date().getFullYear() + 1), namTruoc = String((+nam || new Date().getFullYear() + 1) - 1);
+        const old = people(d); // dữ liệu cũ (1 danh sách chung)
+        let hlv = people(d, 'ds_hlv'), yte = people(d, 'ds_yte'), vdv = people(d, 'ds_vdv');
+        if (!hlv.length && !yte.length && !vdv.length && old.length) {
+          yte = old.filter(isYTe); hlv = old.filter(function (p) { return !isYTe(p) && isHLV(p); }); vdv = old.filter(function (p) { return !isYTe(p) && !isHLV(p); });
+        }
+        yte = yte.map(function (p) { return Object.assign({}, p, { chuc_danh: p.chuc_danh || 'Nhân viên y tế' }); });
+        vdv = vdv.map(function (p) { return Object.assign({}, p, { chuc_danh: 'VĐV' }); });
         const ld = String(d.lien_doan || '').trim();
         const kg = o.cuc
           ? [['- Lãnh đạo Cục Thể dục thể thao Việt Nam;']].concat(ld ? [['- Lãnh đạo ' + ld + ';']] : []).concat([['- Phòng Thể thao thành tích cao.']])

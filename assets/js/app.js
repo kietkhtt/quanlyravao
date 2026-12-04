@@ -537,7 +537,7 @@
             el = document.createElement('select');
             el.innerHTML = c.options.map(function (o) { return '<option value="' + U.esc(o) + '"' + ((row[c.key] || '') === o ? ' selected' : '') + '>' + U.esc(o || c.label) + '</option>'; }).join('');
             if (row[c.key] === undefined) row[c.key] = c.options[0];
-            el.addEventListener('change', function () { row[c.key] = el.value; onChange(f.key, list); });
+            el.addEventListener('change', function () { row[c.key] = el.value; onChange(f.key, list); if (/^(chuc_danh|vai_tro|chuc_vu)$/.test(c.key) && hidCols.some(function (h) { return h.only; })) draw(); });
           } else {
             el = document.createElement('input');
             el.type = 'text'; el.value = row[c.key] || ''; el.placeholder = c.label;
@@ -545,13 +545,21 @@
             if (c.type === 'unit') el.setAttribute('list', 'dl-unit');
             if (c.list) { const lid = 'dl-c-' + f.key + '-' + c.key; el.setAttribute('list', lid); if (!document.getElementById(lid)) { const dl = document.createElement('datalist'); dl.id = lid; dl.innerHTML = c.list.map(function (o) { return '<option value="' + U.esc(o) + '">'; }).join(''); $('#datalists').appendChild(dl); } }
             el.addEventListener('input', function () { row[c.key] = el.value; onChange(f.key, list); });
+            if (/^(chuc_danh|vai_tro|chuc_vu)$/.test(c.key) && hidCols.some(function (h) { return h.only; })) el.addEventListener('change', function () { draw(); });
           }
           el.setAttribute('aria-label', c.label + ' (dòng ' + (i + 1) + ')');
           el.title = c.label;
           el.style.flex = c.wide ? '1 1 100%' : '1 1 ' + Math.max(80, (c.w || 30) * 3) + 'px';
           el.style.minWidth = '0';
           el.style.width = 'auto';
-          cells.appendChild(el);
+          if (c.cap || c.wide) {
+            // ô thông tin thêm: có nhãn nhỏ phía trên để biết đang nhập gì
+            const w = document.createElement('label'); w.className = 'pcap';
+            w.style.flex = el.style.flex;
+            const lb = document.createElement('span'); lb.textContent = c.label;
+            el.style.flex = ''; el.style.width = '100%';
+            w.appendChild(lb); w.appendChild(el); cells.appendChild(w);
+          } else cells.appendChild(el);
         });
         // chỉ hiện ô chi tiết phù hợp vai trò (HLV/nhân viên y tế hay VĐV)
         const isStaff = /hlv|huấn luyện|bác sĩ|y tế|y sĩ|chuyên gia/i.test(row.chuc_danh || row.vai_tro || row.chuc_vu || '');
