@@ -101,3 +101,14 @@ Nút **“Đọc từ công văn đề nghị (PDF/ảnh)”**: tự lấy đơn
 - `assets/js/data.js`: danh bạ 34 tỉnh/thành, Trung tâm TDTT, đội tuyển, liên đoàn.
 - `assets/js/app.js`: giao diện.
 - `vendor/`: thư viện `docx` 9.5.1, `docxtemplater` 3.60.0, `pizzip` 3.1.8 (mã nguồn mở, kèm file giấy phép).
+
+## Quy tắc đường kẻ (bắt buộc với file Word và bản in / PDF)
+
+| STT | Quy tắc |
+|---|---|
+| 1 | Văn bản có phần đầu: 1 đường kẻ dưới tên cơ quan ban hành, 1 đường kẻ dưới Tiêu ngữ “Độc lập - Tự do - Hạnh phúc”. |
+| 2 | Văn bản có tên loại kèm trích yếu (tờ trình, báo cáo, biên bản, hợp đồng…): thêm 1 đường kẻ dưới trích yếu. |
+| 3 | File Word: đường kẻ là **shape đường thẳng** (DrawingML, kèm VML dự phòng cho Word đời cũ), nét 0,75 pt, màu đen, căn giữa. Không dùng viền đoạn văn. |
+| 4 | Bản in / PDF: nét 0,75 pt, màu đen, in được cả khi tắt “in nền/đồ hoạ”. |
+| 5 | Trước khi tải file Word và trước khi mở hộp thoại in, phần mềm đếm và đối chiếu số đường kẻ; thiếu 1 đường là **chặn**, báo lỗi, không xuất. |
+| 6 | Trước mỗi lần cập nhật phần mềm chạy `node tests/duong-ke.test.js` (cần Node.js + Playwright): kiểm tra toàn bộ biểu mẫu, bản chính thức và bản hướng dẫn; có lỗi thì không cập nhật. |

@@ -356,3 +356,7 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .doc .page { display: flex; flex-direction: column; }
 .doc .page > * { flex: none; }
 .doc .d-title { display: flow-root; }
+
+/* QUY TẮC ĐƯỜNG KẺ — bản xem trước & bản in / PDF: nét 0,75pt, đen, luôn in được */
+.doc .d-rule { border-top: 0.75pt solid #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+@media print { .doc .d-rule { border-top: 0.75pt solid #000 !important; visibility: visible !important; } }

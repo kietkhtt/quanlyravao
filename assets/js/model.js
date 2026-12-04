@@ -444,7 +444,10 @@
     function cpara(list, o) { return para(list, Object.assign({ align: 'center', after: 0, line: 240 }, o || {})); }
     // Đường kẻ dưới tên cơ quan, Quốc hiệu-Tiêu ngữ, tên loại văn bản: dùng SHAPE đường thẳng (không dùng viền đoạn văn
     // vì một số phiên bản Word cắt mất viền của đoạn có chiều cao nhỏ). Đoạn giữ chỗ được thay bằng shape sau khi tạo file.
+    let ruleCount = 0;
     function rule(widthTw) {
+      if (!(widthTw > 200)) throw new Error('Quy tắc đường kẻ: độ dài đường kẻ không hợp lệ.');
+      ruleCount++;
       return new D.Paragraph({
         children: [new D.TextRun({ text: LINE_MARK_A + Math.round(widthTw) + LINE_MARK_B, size: 2 })],
         alignment: D.AlignmentType.CENTER,
@@ -653,7 +656,35 @@
         children: pending
       }]
     });
-    return D.Packer.toBlob(document_).then(linesToShapes);
+    const expected = M.expectedRules(doc);
+    if (ruleCount !== expected) return Promise.reject(new Error('Quy tắc đường kẻ: văn bản cần ' + expected + ' đường kẻ nhưng chỉ dựng được ' + ruleCount + '. Không xuất file.'));
+    return D.Packer.toBlob(document_).then(function (b) { return linesToShapes(b, expected); });
+  };
+
+  /* =========================================================
+     QUY TẮC ĐƯỜNG KẺ (bắt buộc với mọi bản Word, bản in / PDF)
+     R1. Văn bản có phần đầu (tên cơ quan, Quốc hiệu): 1 đường kẻ dưới tên cơ quan ban hành, 1 đường kẻ dưới Tiêu ngữ.
+     R2. Văn bản có tên loại kèm đường kẻ (tờ trình, báo cáo, biên bản, hợp đồng…): 1 đường kẻ dưới trích yếu.
+     R3. Word: đường kẻ là SHAPE đường thẳng (DrawingML, kèm VML dự phòng), nét 0,75 pt, màu đen, căn giữa.
+     R4. Bản in / PDF: đường kẻ nét 0,75 pt, màu đen, in được cả khi tắt "in nền/đồ hoạ".
+     R5. Trước khi tải file Word và trước khi mở hộp thoại in: đếm, đối chiếu số đường kẻ; thiếu 1 đường là CHẶN xuất.
+     ========================================================= */
+  M.expectedRules = function (doc) {
+    let n = doc && doc.header && doc.header.left ? 2 : 0;
+    ((doc && doc.blocks) || []).forEach(function (b) { if (b && b.t === 'title' && b.rule) n++; });
+    return n;
+  };
+  // Kiểm tra bản xem trước / bản in (HTML): đủ số đường kẻ, mỗi đường có độ dài và nét kẻ thấy được
+  M.checkRulesHTML = function (rootEl, doc) {
+    const exp = M.expectedRules(doc);
+    const els = Array.prototype.slice.call(rootEl.querySelectorAll('.d-rule'));
+    const bad = els.filter(function (el) {
+      const cs = getComputedStyle(el);
+      return el.offsetWidth < 20 || cs.borderTopStyle === 'none' || parseFloat(cs.borderTopWidth) <= 0 || cs.visibility === 'hidden' || cs.display === 'none';
+    });
+    if (els.length !== exp) return 'Quy tắc đường kẻ: bản in cần ' + exp + ' đường kẻ nhưng có ' + els.length + '.';
+    if (bad.length) return 'Quy tắc đường kẻ: ' + bad.length + ' đường kẻ không hiển thị được.';
+    return '';
   };
 
   /* Thay đoạn giữ chỗ bằng shape đường thẳng (DrawingML, kèm VML dự phòng cho Word đời cũ) */
@@ -670,14 +701,20 @@
       '<mc:Fallback><w:pict><v:line id="_x0000_s' + id + '" from="0,0" to="' + pt + 'pt,0" strokeweight=".75pt" strokecolor="black"/></w:pict></mc:Fallback>' +
       '</mc:AlternateContent></w:r>';
   }
-  async function linesToShapes(blob) {
-    if (!window.PizZip) return blob;
+  async function linesToShapes(blob, expected) {
+    if (!window.PizZip) throw new Error('Quy tắc đường kẻ: thiếu thư viện PizZip để kẻ đường. Không xuất file.');
     const zip = new window.PizZip(await blob.arrayBuffer());
     const f = zip.file('word/document.xml');
-    if (!f) return blob;
-    let id = 900;
+    if (!f) throw new Error('Quy tắc đường kẻ: file Word không hợp lệ.');
+    let id = 900, n = 0;
     const re = new RegExp('<w:r>(?:(?!<w:r>)[\\s\\S])*?' + LINE_MARK_A + '(\\d+)' + LINE_MARK_B + '[\\s\\S]*?</w:r>', 'g');
-    const xml = f.asText().replace(re, function (m, w) { return lineShapeXML(+w, ++id); });
+    const xml = f.asText().replace(re, function (m, w) { n++; return lineShapeXML(+w, ++id); });
+    // Kiểm tra lại trong file thật: đủ số shape, không còn đoạn giữ chỗ, mỗi shape có độ dài > 0
+    const shapes = (xml.match(/<a:prstGeom prst="line">/g) || []).length;
+    const zeroLen = /<wp:extent cx="0"/.test(xml);
+    if (expected != null && (n !== expected || shapes !== expected || xml.indexOf(LINE_MARK_A) >= 0 || zeroLen)) {
+      throw new Error('Quy tắc đường kẻ: file Word cần ' + expected + ' đường kẻ nhưng chỉ có ' + shapes + '. Không xuất file.');
+    }
     zip.file('word/document.xml', xml);
     return zip.generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
   }

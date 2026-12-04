@@ -822,7 +822,8 @@
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
-      toast('Không tạo được file Word: ' + e.message, true);
+      if (/Quy tắc đường kẻ/.test(e.message)) dialog('<h3>Không xuất được file Word</h3><p>' + U.esc(e.message) + '</p><p class="muted">Tải lại trang (Ctrl+F5) rồi thử lại; nếu vẫn lỗi, báo quản trị viên.</p>', [{ label: 'Đã hiểu', value: 'ok', primary: true }]);
+      else toast('Không tạo được file Word: ' + e.message, true);
     } finally {
       btn.disabled = false; btn.innerHTML = old;
     }
@@ -982,7 +983,13 @@
     const t = tpl();
     if (!(await preflight('in'))) return;
     const root = $('#print-root');
-    root.innerHTML = t.custom ? customPreviewHTML(t) : window.PAGINATE.render(buildDoc(), st.clean, M).html;
+    const pdoc = t.custom ? null : buildDoc();
+    root.innerHTML = t.custom ? customPreviewHTML(t) : window.PAGINATE.render(pdoc, st.clean, M).html;
+    if (pdoc) {
+      // Quy tắc đường kẻ: kiểm tra trên bản xem trước (cùng nội dung với bản in); thiếu là không in
+      const err = M.checkRulesHTML($('#pages'), pdoc) || (root.querySelectorAll('.d-rule').length !== M.expectedRules(pdoc) ? 'Quy tắc đường kẻ: bản in thiếu đường kẻ.' : '');
+      if (err) { root.innerHTML = ''; await dialog('<h3>Không in được</h3><p>' + U.esc(err) + '</p><p class="muted">Tải lại trang (Ctrl+F5) rồi thử lại; nếu vẫn lỗi, báo quản trị viên.</p>', [{ label: 'Đã hiểu', value: 'ok', primary: true }]); return; }
+    }
     const d = data();
     addHistory({ tplId: t.id, code: t.code, title: t.title, file: '(In / PDF) ' + t.title, soan: (d.nguoi_soan || '').trim(), action: 'In', data: U.clone(d) });
     rememberSoan(d.nguoi_soan);
