@@ -519,6 +519,8 @@
     const box = document.createElement('div');
     box.className = 'people';
     const list = d[f.key] = Array.isArray(d[f.key]) ? d[f.key] : [];
+    const hidCols = f.columns.filter(function (c) { return c.hidden; });
+    const openRows = {}; // dòng đang mở phần "Chi tiết"
     function draw() {
       box.innerHTML = '';
       list.forEach(function (row, i) {
@@ -551,6 +553,34 @@
           el.style.width = 'auto';
           cells.appendChild(el);
         });
+        // chỉ hiện ô chi tiết phù hợp vai trò (HLV/nhân viên y tế hay VĐV)
+        const isStaff = /hlv|huấn luyện|bác sĩ|y tế|y sĩ|chuyên gia/i.test(row.chuc_danh || row.vai_tro || row.chuc_vu || '');
+        const hidRow = hidCols.filter(function (c) { return !c.only || (c.only === 'hlv') === isStaff; });
+        if (hidRow.length) {
+          // Thông tin chi tiết (phụ lục): nhập ngay trên form hoặc qua Excel
+          const filledN = hidRow.filter(function (c) { return String(row[c.key] || '').trim(); }).length;
+          const tg = document.createElement('button');
+          tg.type = 'button'; tg.className = 'btn ghost sm pdet-btn';
+          tg.textContent = (openRows[i] ? '▾ ' : '▸ ') + 'Chi tiết (' + filledN + '/' + hidRow.length + ')';
+          tg.title = 'Nhập thông tin chi tiết cho phụ lục';
+          tg.addEventListener('click', function () { openRows[i] = !openRows[i]; draw(); });
+          cells.appendChild(tg);
+          if (openRows[i]) {
+            const det = document.createElement('div');
+            det.className = 'pdet';
+            hidRow.forEach(function (c) {
+              const w = document.createElement('label'); w.className = 'pdet-f';
+              const lb = document.createElement('span'); lb.textContent = c.label;
+              const long = /ưu điểm|khuyết|biện pháp|khắc phục|thành tích|trình độ|tiền sử|bệnh|dự báo|mục tiêu|nội dung|lý do/i.test(c.label);
+              const el = document.createElement(long ? 'textarea' : 'input');
+              if (long) el.rows = 2; else el.type = 'text';
+              el.value = row[c.key] || ''; el.placeholder = c.note || c.label;
+              el.addEventListener('input', function () { row[c.key] = el.value; onChange(f.key, list); });
+              w.appendChild(lb); w.appendChild(el); det.appendChild(w);
+            });
+            cells.appendChild(det);
+          }
+        }
         const del = document.createElement('button');
         del.type = 'button'; del.className = 'del'; del.innerHTML = '&times;'; del.title = 'Xoá dòng ' + (i + 1);
         del.setAttribute('aria-label', 'Xoá dòng ' + (i + 1));
@@ -583,7 +613,7 @@
       foot.appendChild(add); foot.appendChild(paste); foot.appendChild(xdl); foot.appendChild(xup);
       const info = document.createElement('span'); info.className = 'muted'; info.style.fontSize = '12px';
       const hid = f.columns.filter(function (c) { return c.hidden; }).length;
-      info.textContent = (list.length ? list.length + ' dòng' : 'Chưa có dòng nào') + (hid ? ' · ' + hid + ' cột chi tiết nhập qua Excel' : '');
+      info.textContent = (list.length ? list.length + ' dòng' : 'Chưa có dòng nào') + (hid ? ' · Thông tin phụ lục: bấm “Chi tiết” ở từng dòng, hoặc “Tải Excel mẫu” → điền → “Nhập từ Excel”' : '');
       foot.appendChild(info);
       box.appendChild(foot);
     }

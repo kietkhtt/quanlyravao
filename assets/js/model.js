@@ -103,14 +103,14 @@
   // Khối chữ ký: rows = [[cell, cell], [cell]]; cell = {pre, lines[], sub, name, nameMiss}
   // Dòng "địa danh, ngày tháng năm" của khối ký được tách ra thành 1 dòng riêng (không bị ngắt dòng)
   M.sign = function (rows, o) {
-    let date = null;
+    let date = null, dateAt = null;
     rows = rows.map(function (row) {
-      return row.map(function (c) {
-        if (c && c.pre) { if (!date) date = c.pre; c = Object.assign({}, c); delete c.pre; }
+      return row.map(function (c, i) {
+        if (c && c.pre) { if (!date) { date = c.pre; dateAt = { i: i, n: row.length }; } c = Object.assign({}, c); delete c.pre; }
         return c;
       });
     });
-    return Object.assign({ t: 'sign', rows: rows, date: date ? normRuns(date) : null }, o || {});
+    return Object.assign({ t: 'sign', rows: rows, date: date ? normRuns(date) : null, dateAt: dateAt }, o || {});
   };
 
   // Nơi nhận + người ký (công văn, tờ trình của Trung tâm)
@@ -291,7 +291,12 @@
       if (b.t === 'title') return Object.assign({}, b, { subs: b.subs.map(function (s) { return applyBreaks(s, CONTENT_PT - 30, 14, true, false, clean); }) });
       if (b.t === 'apptitle') return Object.assign({}, b, { lines: b.lines.map(function (s) { return applyBreaks(s, CONTENT_PT - 30, 14, true, false, clean); }), sub: applyBreaks(b.sub, CONTENT_PT - 30, 13, false, true, clean) });
       if (b.t === 'sign') {
-        return Object.assign({}, b, { rows: b.rows.map(function (row) {
+        let dateIndent = null;
+        if (b.date && b.dateAt) {
+          const cw = CONTENT_PT / b.dateAt.n, dw = measure(runsText(normRuns(b.date), clean), 13, false, true) + 2;
+          dateIndent = Math.max(0, Math.min(CONTENT_PT - dw - 4, cw * (b.dateAt.i + 0.5) - dw / 2));
+        }
+        return Object.assign({}, b, { dateIndent: dateIndent, rows: b.rows.map(function (row) {
           const w = CONTENT_PT / row.length - 8;
           const fs = row.length >= 4 ? 11.5 : 13; // 4 người ký: thu nhỏ chữ chức danh
           return row.map(function (c) {
@@ -458,7 +463,7 @@
             }).join('') + '</tbody></table>');
           break;
         case 'sign':
-          if (b.date) cur.push('<p class="d-signdate kn"' + (b.tight ? ' style="margin-top:4pt"' : '') + '>' + runsHTML(b.date, clean) + '</p>');
+          if (b.date) cur.push('<p class="d-signdate kn" style="' + (b.tight ? 'margin-top:4pt;' : '') + (b.dateIndent != null ? 'text-align:left;padding-left:' + b.dateIndent.toFixed(1) + 'pt' : '') + '">' + runsHTML(b.date, clean) + '</p>');
           b.rows.forEach(function (row, ri) {
             const n = row.length, w = 'style="width:' + (100 / n).toFixed(2) + '%"';
             const mt = ri > 0 ? 0 : (b.date ? 3 : (b.tight ? 4 : lhPt(14, 240) + 6));
@@ -731,7 +736,9 @@
           const G = 6, cw = Math.floor(CW() / G), widths6 = [cw, cw, cw, cw, cw, CW() - cw * 5];
           push(b.tight ? new D.Paragraph({ children: [], spacing: { before: 0, after: 60, line: 20, lineRule: D.LineRuleType ? D.LineRuleType.EXACT : undefined }, keepNext: true })
             : new D.Paragraph({ children: [], spacing: { before: 0, after: b.date ? 60 : 120, line: 240, lineRule: AUTO }, keepNext: true }));
-          if (b.date) push(para(b.date, { align: 'right', indent: false, size: 13, i: true, after: 0, keepNext: true }));
+          if (b.date) push(para(b.date, b.dateIndent != null
+            ? { align: 'left', indent: false, indentLeft: Math.round(b.dateIndent * 20), size: 13, i: true, after: 0, keepNext: true }
+            : { align: 'right', indent: false, size: 13, i: true, after: 0, keepNext: true }));
           const trs = [];
           b.rows.forEach(function (row) {
             const n = row.length, span = G / n;
