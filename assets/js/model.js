@@ -225,10 +225,34 @@
     const n = Math.max(3, Math.floor(per / dot));
     return runs.map(function (r) { return r && r.fill ? Object.assign({}, r, { text: '.'.repeat(n), fill: false }) : r; });
   }
+  // Tên cơ quan ở phần đầu: chia dòng cân đối theo bề rộng cột (không để 1–2 chữ rơi xuống dòng)
+  function orgBreaks(lines, land, clean) {
+    const w = (land ? 7000 : 4250) / 20 - 8;
+    return (lines || []).map(function (l) {
+      if (!l || !l.text || /\n/.test(l.text)) return l;
+      const t = String(l.text), bold = !!l.b;
+      if (measure(t, 12, bold, false) > w) {
+        // ưu tiên ngắt trước cụm có nghĩa: THỂ THAO / THỂ DỤC / TỈNH / THÀNH PHỐ / QUỐC GIA
+        const words = t.split(' ');
+        let best = null;
+        for (let i = 1; i < words.length; i++) {
+          if (!/^(THỂ|TỈNH|THÀNH|QUỐC|Thể|Tỉnh|Thành|Quốc)$/.test(words[i])) continue;
+          const a1 = words.slice(0, i).join(' '), a2 = words.slice(i).join(' ');
+          const m = Math.max(measure(a1, 12, bold, false), measure(a2, 12, bold, false));
+          if (m <= w && (!best || m < best.m)) best = { m: m, text: a1 + '\n' + a2 };
+        }
+        if (best) return Object.assign({}, l, { text: best.text });
+      }
+      const r = applyBreaks([{ text: l.text }], w, 12, !!l.b, false, clean);
+      return Object.assign({}, l, { text: r.map(function (x) { return x.text; }).join('') });
+    });
+  }
   M.layout = function (doc, clean) {
     const d = Object.assign({}, doc);
     if (doc.header) {
       const h = Object.assign({}, doc.header);
+      h.left = orgBreaks(h.left, !!doc.landscape, clean);
+      if (h.leftAfter) h.leftAfter = orgBreaks(h.leftAfter, !!doc.landscape, clean);
       if (h.vv) h.vv = applyBreaks(h.vv, 4250 / 20 - 6, 13, false, false, clean);
       if (h.date) h.date = applyBreaks(h.date, 5250 / 20 - 6, 13, false, true, clean);
       d.header = h;
@@ -239,6 +263,7 @@
       const CONTENT_PT = land ? LAND_W / 20 : CONTENT_PT0;
       if (b.t === 'head' && b.header) {
         const h = Object.assign({}, b.header);
+        h.left = orgBreaks(h.left, land, clean);
         if (h.vv) h.vv = applyBreaks(h.vv, 4250 / 20 - 6, 13, false, false, clean);
         if (h.date) h.date = applyBreaks(h.date, 5250 / 20 - 6, 13, false, true, clean);
         return Object.assign({}, b, { header: h });
@@ -322,7 +347,7 @@
 
   function headerHTML(h, clean) {
     const left = h.left.map(function (l) {
-      return '<div class="d-org' + (l.b ? ' b' : '') + '">' + U.esc(l.text) + '</div>';
+      return '<div class="d-org' + (l.b ? ' b' : '') + '">' + U.esc(l.text).replace(/\n/g, '<br>') + '</div>';
     }).join('');
     let numberRow = '';
     if (h.number || h.vv) {
@@ -400,7 +425,7 @@
         case 'p': cur.push('<p class="d-p' + (b.kn || b.keepNext ? ' kn' : '') + (b.kn2 ? ' kn2' : '') + '" style="' + pStyle(b) + '">' + runsHTML(b.runs, clean) + '</p>'); break;
         case 'gap': cur.push('<div style="height:' + b.h + 'pt"></div>'); break;
         case 'title':
-          cur.push('<div class="d-title kn" style="margin-top:' + (b.before == null ? 18 : b.before) + 'pt"><div class="m">' + U.esc(b.main) + '</div>' +
+          cur.push('<div class="d-title kn" style="margin-top:' + (b.before == null ? 18 : b.before) + 'pt' + (b.tight ? ';margin-bottom:8pt' : '') + '"><div class="m">' + U.esc(b.main) + '</div>' +
             b.subs.map(function (s) { return '<div class="s">' + runsHTML(s, clean) + '</div>'; }).join('') +
             (b.rule ? '<div class="d-rule t"></div>' : '') + '</div>');
           break;
@@ -433,10 +458,10 @@
             }).join('') + '</tbody></table>');
           break;
         case 'sign':
-          if (b.date) cur.push('<p class="d-signdate kn">' + runsHTML(b.date, clean) + '</p>');
+          if (b.date) cur.push('<p class="d-signdate kn"' + (b.tight ? ' style="margin-top:4pt"' : '') + '>' + runsHTML(b.date, clean) + '</p>');
           b.rows.forEach(function (row, ri) {
             const n = row.length, w = 'style="width:' + (100 / n).toFixed(2) + '%"';
-            const mt = ri > 0 ? 0 : (b.date ? 3 : lhPt(14, 240) + 6);
+            const mt = ri > 0 ? 0 : (b.date ? 3 : (b.tight ? 4 : lhPt(14, 240) + 6));
             cur.push('<table class="d-sign" style="margin-top:' + mt.toFixed(1) + 'pt"><tr>' + row.map(function (c) {
               let s = '';
               if (c) {
@@ -586,7 +611,7 @@
     // Phần đầu văn bản (Quốc hiệu, tên cơ quan, số, ký hiệu, địa danh)
     function headerDocx(h) {
       // Bảng tiêu đề rộng hơn vùng chữ 0,76 cm (lấn đều 2 lề) để Quốc hiệu nằm trên 1 dòng
-      const LW = 4250, RW = 5250, Z = { top: 0, bottom: 0, left: 0, right: 0 };
+      const LW = sec.land ? 7000 : 4250, RW = sec.land ? 6500 : 5250, Z = { top: 0, bottom: 0, left: 0, right: 0 };
       const leftKids = h.left.map(function (l) { return cpara([{ text: l.text, b: !!l.b }], { size: 12 }); });
       leftKids.push(rule(RULE_ORG));
       (h.leftAfter || []).forEach(function (l) { leftKids.push(cpara([{ text: l.text, b: !!l.b }], { size: 12, before: 2 })); });
@@ -623,7 +648,8 @@
           push(cpara([{ text: b.main, b: true }], { size: 14, before: b.before == null ? 18 : b.before, keepNext: true }));
           b.subs.forEach(function (s) { push(cpara(s, { size: 14, b: true, keepNext: true })); });
           if (b.rule) push(rule(RULE_TITLE));
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240, lineRule: AUTO } }));
+          push(b.tight ? new D.Paragraph({ children: [], spacing: { before: 0, after: 140, line: 20, lineRule: D.LineRuleType ? D.LineRuleType.EXACT : undefined } })
+            : new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240, lineRule: AUTO } }));
           break;
         case 'apptitle':
           b.lines.forEach(function (l, i) { push(cpara(l, { size: 14, b: true, before: i === 0 ? 0 : 0, keepNext: true })); });
@@ -703,7 +729,8 @@
         case 'sign': {
           // Gộp mọi hàng chữ ký vào 1 bảng lưới 6 cột, giữ liền khối (không tách trang)
           const G = 6, cw = Math.floor(CW() / G), widths6 = [cw, cw, cw, cw, cw, CW() - cw * 5];
-          push(new D.Paragraph({ children: [], spacing: { before: 0, after: b.date ? 60 : 120, line: 240, lineRule: AUTO }, keepNext: true }));
+          push(b.tight ? new D.Paragraph({ children: [], spacing: { before: 0, after: 60, line: 20, lineRule: D.LineRuleType ? D.LineRuleType.EXACT : undefined }, keepNext: true })
+            : new D.Paragraph({ children: [], spacing: { before: 0, after: b.date ? 60 : 120, line: 240, lineRule: AUTO }, keepNext: true }));
           if (b.date) push(para(b.date, { align: 'right', indent: false, size: 13, i: true, after: 0, keepNext: true }));
           const trs = [];
           b.rows.forEach(function (row) {

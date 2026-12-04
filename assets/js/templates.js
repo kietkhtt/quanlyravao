@@ -1504,6 +1504,15 @@
      ===================================================================== */
   // Chỗ trống để người dùng điền tay (không tô vàng vì là biểu mẫu để điền)
   function dots(v) { v = v == null ? '' : String(v).trim(); return v ? { text: v, field: true } : { text: '', fill: true }; }
+  // Cơ quan chủ quản (Sở) theo tỉnh, thành có trong tên đơn vị
+  function soOfUnit(unit) {
+    const D = window.QLHL_DATA || {}, f = U.fold(unit || '');
+    if (!f) return '';
+    const t = (D.tinhThanh || []).find(function (t) {
+      return [String(t.ten || '').replace(/^(Thành phố|Tỉnh)\s+/i, '')].concat(t.diaBanCu || []).some(function (n) { const x = U.fold(n).replace(/^(tp\.?|thanh pho|tinh)\s*/, ''); return x && f.indexOf(x) >= 0; });
+    });
+    return t ? t.so : '';
+  }
   function namTH(d) { return d.nam ? String(d.nam).trim() : String(U.year(d.tu_ngay) || U.year(d.ngay_vb) || new Date().getFullYear()); }
   function isYTe(p) { return /y tế|y te|bác sĩ|bac si|săn sóc|y sĩ/i.test(p.chuc_danh || p.chuc_vu || p.nhiem_vu || ''); }
   function joinNames(list) {
@@ -1524,7 +1533,8 @@
     description: 'Bảng (khổ ngang) gửi địa phương xác nhận HLV, VĐV có hưởng lương NSNN và đóng bảo hiểm trong thời gian tập trung đội tuyển quốc gia.',
     fields: [
       { group: 'Thông tin chung' },
-      { key: 'don_vi', label: 'Đơn vị xác nhận (địa phương, đơn vị quản lý)', type: 'unit', placeholder: 'Để trống: địa phương tự ghi' },
+      { key: 'don_vi', label: 'Đơn vị xác nhận (đơn vị quản lý HLV, VĐV)', type: 'unit', placeholder: 'Chọn hoặc tự điền. Để trống: địa phương tự ghi', help: 'VD: Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Hà Nội.' },
+      { key: 'chu_quan', label: 'Cơ quan chủ quản của đơn vị', type: 'so', placeholder: 'Tự gợi ý Sở theo tỉnh của đơn vị; có thể sửa', auto: function (d) { return soOfUnit(d.don_vi); } },
       fTeam,
       { key: 'tu_ngay', label: 'Tập trung từ ngày', type: 'date', half: true },
       { key: 'den_ngay', label: 'Đến ngày', type: 'date', half: true },
@@ -1553,7 +1563,7 @@
         return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.mon || d.doi_tuyen || '', p.luong_nsnn || '', p.luong_khac || '', p.muc_bh || '', p.bhxh || '', p.bhyt || '', p.bhtn || '', p.bhtnld || '', p.so_bhxh || ''];
       }) : emptyRows(5, 12);
       const blocks = [
-        M.title('BẢNG XÁC NHẬN HƯỞNG LƯƠNG NGÂN SÁCH VÀ THAM GIA CHẾ ĐỘ BẢO HIỂM CHO', [['HUẤN LUYỆN VIÊN, VẬN ĐỘNG VIÊN TẬP HUẤN NĂM ' + namTH(d)]], { rule: true, before: 4 }),
+        M.title('BẢNG XÁC NHẬN HƯỞNG LƯƠNG NGÂN SÁCH VÀ THAM GIA CHẾ ĐỘ BẢO HIỂM CHO', [['HUẤN LUYỆN VIÊN, VẬN ĐỘNG VIÊN TẬP HUẤN NĂM ' + namTH(d)]], { rule: true, before: 4, tight: true }),
         M.table({
           size: 11,
           head: [[{ text: 'Số TT', rowSpan: 2 }, { text: 'Họ và tên', rowSpan: 2 }, { text: 'Năm sinh', rowSpan: 2 }, { text: 'Môn', rowSpan: 2 }, { text: 'Hưởng lương từ nguồn', colSpan: 2 }, { text: 'Mức lương đóng bảo hiểm', rowSpan: 2 }, { text: 'Tham gia bảo hiểm', colSpan: 4 }, { text: 'Số sổ BHXH', rowSpan: 2 }],
@@ -1572,10 +1582,10 @@
           'Trường hợp 5: Không chi lương và không đóng bảo hiểm trong thời gian tập trung đội tuyển quốc gia.'
         ].forEach(function (t, i, a) { blocks.push(D([t], { size: 10.5, indent: false, line: 240, after: i === a.length - 1 ? 2 : 0 })); });
       }
-      blocks.push(M.sign([[cell('KẾ TOÁN TRƯỞNG', null, { sub: ['(Ký, họ tên)'] }), cell('THỦ TRƯỞNG ĐƠN VỊ', null, { sub: ['(Ký, họ tên, đóng dấu)'], pre: ['……………, ngày …… tháng …… năm ……'] })]], { compact: true }));
+      blocks.push(M.sign([[cell('KẾ TOÁN TRƯỞNG', null, { sub: ['(Ký, họ tên)'] }), cell('THỦ TRƯỞNG ĐƠN VỊ', null, { sub: ['(Ký, họ tên, đóng dấu)'], pre: ['……………, ngày …… tháng …… năm ……'] })]], { compact: true, tight: true }));
       return {
         formCode: 'M17', landscape: true,
-        header: { left: [{ text: 'Đơn vị: ' + (d.don_vi ? d.don_vi : '……………………………') }], number: ['Số: ……………………'] },
+        header: { left: d.don_vi ? (d.chu_quan ? [{ text: U.upper(d.chu_quan) }] : []).concat([{ text: U.upper(d.don_vi), b: true }]) : [{ text: '……………………………………' }, { text: '……………………………………', b: true }], number: ['Số: ……………………'] },
         blocks: blocks, notes: [NOTE_1, NOTE_END]
       };
     },

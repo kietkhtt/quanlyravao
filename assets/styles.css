@@ -374,3 +374,7 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 
 /* Dòng họ tên người ký luôn chiếm 1 dòng (kể cả khi chưa nhập tên) — giống file Word */
 .doc .d-name { min-height: 16.1pt; }
+
+/* Trang ngang: cột tên cơ quan rộng hơn (khớp file Word 7000 + 6500 twip) */
+.doc .page.land .d-head { width: 238.1mm; }
+.doc .page.land .d-head td.l { width: 51.85%; }
