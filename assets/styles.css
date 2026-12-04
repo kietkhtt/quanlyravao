@@ -255,10 +255,10 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .doc .d-org.b { font-weight: 700; }
 .doc .d-qh { font-size: 12pt; font-weight: 700; white-space: nowrap; }
 .doc .d-tn { font-size: 13pt; font-weight: 700; }
-.doc .d-rule { border-top: 1px solid #000; margin: 1pt auto 0; height: 0; }
-.doc .d-rule.s { width: 30%; }
-.doc .d-rule.m { width: 61%; }
-.doc .d-rule.t { width: 25%; margin-top: 6pt; }
+.doc .d-rule { border-top: 1px solid #000; margin: 3pt auto 6pt; height: 0; } /* khớp đường kẻ (shape) trong file Word: cách chữ 3pt, dòng 6pt */
+.doc .d-rule.s { width: 31.8%; }
+.doc .d-rule.m { width: 61.9%; }
+.doc .d-rule.t { width: 27.2%; }
 .doc .d-num { font-size: 13pt; margin-top: 4pt; }
 .doc .d-vv { font-size: 13pt; margin-top: 2pt; }
 .doc .d-date { font-size: 13pt; font-style: italic; margin-top: 4pt; }
@@ -351,3 +351,8 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 
 /* Nút quay lại danh mục biểu mẫu (màn hình soạn thảo) */
 .back-btn { margin: 0 0 10px; font-weight: 600; }
+
+/* Khoảng cách trên/dưới của các đoạn liền nhau được CỘNG như trong Word (không gộp như HTML thông thường) */
+.doc .page { display: flex; flex-direction: column; }
+.doc .page > * { flex: none; }
+.doc .d-title { display: flow-root; }

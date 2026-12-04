@@ -442,12 +442,14 @@
       });
     }
     function cpara(list, o) { return para(list, Object.assign({ align: 'center', after: 0, line: 240 }, o || {})); }
-    function rule(indentEach) {
+    // Đường kẻ dưới tên cơ quan, Quốc hiệu-Tiêu ngữ, tên loại văn bản: dùng SHAPE đường thẳng (không dùng viền đoạn văn
+    // vì một số phiên bản Word cắt mất viền của đoạn có chiều cao nhỏ). Đoạn giữ chỗ được thay bằng shape sau khi tạo file.
+    function rule(widthTw) {
       return new D.Paragraph({
-        children: [new D.TextRun({ text: '', size: 2 })],
-        indent: { left: indentEach, right: indentEach },
-        spacing: { before: 0, after: 0, line: 120, lineRule: D.LineRuleType ? D.LineRuleType.EXACT : undefined },
-        border: { bottom: { style: D.BorderStyle.SINGLE, size: 6, color: '000000', space: 1 } }
+        children: [new D.TextRun({ text: LINE_MARK_A + Math.round(widthTw) + LINE_MARK_B, size: 2 })],
+        alignment: D.AlignmentType.CENTER,
+        // đường kẻ cách dòng chữ phía trên khoảng 3pt (giống kẻ tay trong Word)
+        spacing: { before: 60, after: 0, line: 120, lineRule: D.LineRuleType ? D.LineRuleType.EXACT : undefined }
       });
     }
     function cell(children, w, o) {
@@ -500,12 +502,12 @@
       // Bảng tiêu đề rộng hơn vùng chữ 0,76 cm (lấn đều 2 lề) để Quốc hiệu nằm trên 1 dòng
       const LW = 4250, RW = 5250, Z = { top: 0, bottom: 0, left: 0, right: 0 };
       const leftKids = h.left.map(function (l) { return cpara([{ text: l.text, b: !!l.b }], { size: 12 }); });
-      leftKids.push(rule(1450));
+      leftKids.push(rule(LW - 2 * 1450));
       (h.leftAfter || []).forEach(function (l) { leftKids.push(cpara([{ text: l.text, b: !!l.b }], { size: 12, before: 2 })); });
       const rightKids = [
         cpara([{ text: 'CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM', b: true }], { size: 12 }),
         cpara([{ text: 'Độc lập - Tự do - Hạnh phúc', b: true }], { size: 13 }),
-        rule(1000)
+        rule(RW - 2 * 1000)
       ];
       const rows = [new D.TableRow({ children: [cell(leftKids, LW, { margins: Z }), cell(rightKids, RW, { margins: Z })] })];
       if (h.number || h.vv || h.date) {
@@ -529,7 +531,7 @@
         case 'title':
           push(cpara([{ text: b.main, b: true }], { size: 14, before: b.before == null ? 18 : b.before, keepNext: true }));
           b.subs.forEach(function (s) { push(cpara(s, { size: 14, b: true, keepNext: true })); });
-          if (b.rule) push(rule(3300));
+          if (b.rule) push(rule(CONTENT_W - 2 * 3300));
           push(new D.Paragraph({ children: [], spacing: { before: 0, after: 120, line: 240, lineRule: AUTO } }));
           break;
         case 'apptitle':
@@ -651,8 +653,35 @@
         children: pending
       }]
     });
-    return D.Packer.toBlob(document_);
+    return D.Packer.toBlob(document_).then(linesToShapes);
   };
+
+  /* Thay đoạn giữ chỗ bằng shape đường thẳng (DrawingML, kèm VML dự phòng cho Word đời cũ) */
+  const LINE_MARK_A = '\u27E6LINE:', LINE_MARK_B = '\u27E7';
+  function lineShapeXML(widthTw, id) {
+    const emu = widthTw * 635, pt = (widthTw / 20).toFixed(1);
+    return '<w:r><w:rPr><w:noProof/><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>' +
+      '<wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="' + emu + '" cy="0"/><wp:effectExtent l="0" t="4763" r="0" b="4763"/>' +
+      '<wp:docPr id="' + id + '" name="Đường kẻ ' + id + '"/><wp:cNvGraphicFramePr/>' +
+      '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape">' +
+      '<wps:wsp><wps:cNvCnPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + emu + '" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom>' +
+      '<a:ln w="9525"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></wps:spPr><wps:bodyPr/></wps:wsp>' +
+      '</a:graphicData></a:graphic></wp:inline></w:drawing></mc:Choice>' +
+      '<mc:Fallback><w:pict><v:line id="_x0000_s' + id + '" from="0,0" to="' + pt + 'pt,0" strokeweight=".75pt" strokecolor="black"/></w:pict></mc:Fallback>' +
+      '</mc:AlternateContent></w:r>';
+  }
+  async function linesToShapes(blob) {
+    if (!window.PizZip) return blob;
+    const zip = new window.PizZip(await blob.arrayBuffer());
+    const f = zip.file('word/document.xml');
+    if (!f) return blob;
+    let id = 900;
+    const re = new RegExp('<w:r>(?:(?!<w:r>)[\\s\\S])*?' + LINE_MARK_A + '(\\d+)' + LINE_MARK_B + '[\\s\\S]*?</w:r>', 'g');
+    const xml = f.asText().replace(re, function (m, w) { return lineShapeXML(+w, ++id); });
+    zip.file('word/document.xml', xml);
+    return zip.generate({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', compression: 'DEFLATE' });
+  }
+  M._linesToShapes = linesToShapes;
 
   window.DocModel = M;
 })();
