@@ -2107,6 +2107,215 @@
   nghiLe({ id: 'M24', code: 'M24', ban: true, sibling: 'M25' });
   nghiLe({ id: 'M25', code: 'M25', ban: false, sibling: 'M24' });
   tiepNhan({ id: 'M26', code: 'M26', ban: false, sibling: 'M19' });
+  /* ================= M28 — Kế hoạch huấn luyện năm (đội tuyển / đội tuyển trẻ) ================= */
+  (function () {
+    const LH = function (lbl, key, rows) { return { key: key, label: lbl, type: 'textarea', rows: rows || 3 }; };
+    const L = function (key, label, cols, help) { return { key: key, label: label, type: 'people', help: help || EXCEL_HELP, columns: cols }; };
+    const C = function (key, label, w, o) { return Object.assign({ key: key, label: label, type: 'text', w: w || 20 }, o || {}); };
+    const HID = function (key, label) { return { key: key, label: label, type: 'text', hidden: true }; };
+    T.push({
+      id: 'M28', code: 'M28', category: 'Kế hoạch', target: 'Ban huấn luyện', approver: 'Lãnh đạo Trung tâm',
+      fileImport: { kind: 'm28' },
+      qdImport: { fields: ['so_qd', 'ngay_qd', 'doi_tuyen'], people: 'ds_vdv', split: { hlv: 'ds_bhl', yte: 'ds_bhl', vdv: 'ds_vdv' }, peopleDefault: true },
+      title: 'Kế hoạch huấn luyện năm (đội tuyển / đội tuyển trẻ)',
+      description: 'Kế hoạch huấn luyện năm: Phần I kế hoạch chung (thực trạng, mục tiêu, lịch thi đấu – tập huấn, điều kiện), Phần II kế hoạch chuyên môn theo chu kỳ, Phụ lục thiết bị. Tải file Word / Excel / PDF lên để tự điền.',
+      fields: [
+        { group: 'Thông tin chung' },
+        fTeam,
+        { key: 'cap', label: 'Cấp đội', type: 'select', options: ['Đội tuyển', 'Đội tuyển trẻ'], half: true },
+        { key: 'nam', label: 'Năm kế hoạch', type: 'text', half: true, auto: function (d) { return String(U.year(d.ngay_vb) || new Date().getFullYear()); } },
+        fQd[0], fQd[1],
+        { group: 'Phần I – I. Mục đích, nhiệm vụ' },
+        LH('1. Mục đích', 'muc_dich'), LH('Nhiệm vụ của BHL (phân công chuyên gia, HLV trưởng, HLV)', 'nv_bhl'), LH('Nhiệm vụ của VĐV', 'nv_vdv'),
+        LH('Huấn luyện thể lực', 'hl_the_luc', 2), LH('Huấn luyện kỹ thuật', 'hl_ky_thuat', 2), LH('Huấn luyện chiến thuật', 'hl_chien_thuat', 2), LH('Huấn luyện tâm lý', 'hl_tam_ly', 2), LH('Kiểm tra, đánh giá', 'kiem_tra', 2),
+        { group: 'II. Đánh giá thực trạng' },
+        L('ds_cg', '1. Chuyên gia', [C('ho_ten', 'Họ và tên', 26), C('nam_sinh', 'Năm sinh', 12, { type: 'year' }), C('gioi_tinh', 'Giới tính', 12, { type: 'select', options: ['Nam', 'Nữ'] }), C('quoc_tich', 'Quốc tịch', 16), C('chuyen_mon', 'Chuyên môn', 18), C('thanh_tich', 'Thành tích huấn luyện tốt nhất', 0, { wide: true }), C('kinh_phi', 'Kinh phí', 18, { cap: true }), C('thoi_gian', 'Thời gian thuê', 18, { cap: true })]),
+        L('ds_bhl', '2. Ban huấn luyện', [C('ho_ten', 'Họ và tên', 26), C('chuc_danh', 'Chức vụ', 16, { list: ['HLV trưởng', 'HLV', 'Bác sĩ'] }), C('don_vi', 'Đơn vị', 20, { type: 'unit' }), C('nam_sinh', 'Năm sinh', 12, { type: 'year' }), C('gioi_tinh', 'Giới tính', 12, { type: 'select', options: ['Nam', 'Nữ'] }), C('trinh_do', 'Trình độ chuyên môn', 0, { wide: true }), C('tham_nien', 'Thâm niên huấn luyện', 20, { cap: true }), C('thanh_tich', 'Thành tích huấn luyện tốt nhất', 0, { wide: true })]),
+        L('ds_vdv', '3. Thực trạng VĐV', [C('ho_ten', 'Họ và tên', 28), C('nam_sinh', 'Năm sinh', 12, { type: 'year' }), C('gioi_tinh', 'Giới tính', 12, { type: 'select', options: ['Nam', 'Nữ'] }), C('don_vi', 'Đơn vị', 22, { type: 'unit' }),
+          HID('chieu_cao', 'Chiều cao (m)'), HID('hang_can', 'Hạng cân / nội dung'), HID('tham_nien', 'Thâm niên tập luyện (năm)'), HID('hoc_van', 'Học văn hóa'), HID('tien_su', 'Tiền sử chấn thương, bệnh lý'),
+          HID('uu_diem', 'Ưu điểm'), HID('khuyet_diem', 'Khuyết điểm'), HID('bien_phap', 'Biện pháp khắc phục'), HID('thanh_tich', 'Thành tích thi đấu tốt nhất năm trước'), HID('du_bao', 'Dự báo thành tích năm kế hoạch'), HID('tiem_nang', 'Tiềm năng phát triển')]),
+        LH('4a. Đối thủ — Thế giới (nếu có)', 'dt_tg', 2), LH('4b. Đối thủ — Khu vực Châu Á', 'dt_ca', 2), LH('4c. Đối thủ — Khu vực Đông Nam Á', 'dt_dna', 2),
+        L('ds_dt', 'Bảng phân tích VĐV đối thủ chính', [C('vdv', 'VĐV Việt Nam', 24), C('noi_dung', 'Hạng cân / nội dung', 16), C('thanh_tich', 'Thành tích hiện tại', 16), C('doi_thu', 'Đối thủ tranh chấp (mỗi người 1 dòng)', 0, { wide: true }), C('quoc_gia', 'Quốc gia đối thủ', 18, { cap: true }), C('thanh_tich_dt', 'Thành tích đối thủ', 18, { cap: true }), C('giai', 'Giải đấu trọng điểm', 24, { cap: true })]),
+        { group: 'III. Mục tiêu, chỉ tiêu' },
+        LH('1. Mục tiêu', 'muc_tieu'), LH('Thành tích thi đấu cả đội / từng VĐV', 'chi_tieu', 2), LH('Chỉ số hiệu suất KPI', 'kpi', 2),
+        L('ds_ct', 'Bảng chỉ tiêu thành tích', [C('ho_ten', 'Họ và tên', 26), C('nam_sinh', 'Năm sinh', 12, { type: 'year' }), C('gioi_tinh', 'Giới tính', 12, { type: 'select', options: ['Nam', 'Nữ'] }), C('noi_dung', 'Nội dung / hạng cân', 18), C('hcv', 'HCV', 8), C('hcb', 'HCB', 8), C('hcd', 'HCĐ', 8), C('giai', 'Giải thi đấu', 0, { wide: true })]),
+        { group: 'IV. Lịch tập huấn và thi đấu (dự kiến)' },
+        L('ds_tdqt', '1a. Thi đấu quốc tế', [C('ten', 'Tên giải', 30), C('tu', 'Từ', 12), C('den', 'Đến', 12), C('dia_diem', 'Địa điểm', 18), C('hlv', 'Số HLV, CG', 10), C('vdv', 'Số VĐV', 10), C('chi_tieu', 'Chỉ tiêu', 16, { cap: true }), C('kinh_phi', 'Kinh phí', 16, { cap: true })]),
+        L('ds_tdtn', '1b. Thi đấu trong nước', [C('ten', 'Tên giải', 30), C('tu', 'Từ', 12), C('den', 'Đến', 12), C('dia_diem', 'Địa điểm', 18), C('hlv', 'Số HLV, CG', 10), C('vdv', 'Số VĐV', 10), C('chi_tieu', 'Chỉ tiêu', 16, { cap: true }), C('kinh_phi', 'Kinh phí', 16, { cap: true })]),
+        L('ds_thnn', '2a. Tập huấn ngoài nước', [C('ten', 'Nội dung tập huấn', 30), C('tu', 'Từ', 12), C('den', 'Đến', 12), C('dia_diem', 'Địa điểm', 18), C('hlv', 'Số HLV, CG', 10), C('vdv', 'Số VĐV', 10), C('kinh_phi', 'Kinh phí', 16, { cap: true })]),
+        L('ds_thtn', '2b. Tập huấn trong nước', [C('ten', 'Nội dung tập huấn', 30), C('tu', 'Từ', 12), C('den', 'Đến', 12), C('dia_diem', 'Địa điểm', 18), C('hlv', 'Số HLV, CG', 10), C('vdv', 'Số VĐV', 10), C('kinh_phi', 'Kinh phí', 16, { cap: true })]),
+        { group: 'VI. Điều kiện đảm bảo' },
+        LH('1. Cơ sở sân bãi, dụng cụ, trang thiết bị tập luyện', 'dk1', 2), LH('2. Dụng cụ, trang thiết bị tập luyện - thi đấu', 'dk2', 2), LH('3. Kiểm tra sức khoẻ, chuyên môn và y học', 'dk3', 2), LH('4. Chế độ dinh dưỡng và hồi phục', 'dk4', 2), LH('5. Các điều kiện khác', 'dk5', 2),
+        { group: 'Phần II – Kế hoạch huấn luyện chuyên môn' },
+        L('ds_ck', 'Chu kỳ huấn luyện', [C('tu', 'Từ', 14), C('den', 'Đến', 14), C('so_tuan', 'Số tuần', 10), C('muc_tieu', 'Mục tiêu (chuẩn bị cho giải)', 0, { wide: true }),
+          HID('tk_cb', 'Thời kỳ chuẩn bị (từ … đến …, số tuần)'), HID('gd_cbc', 'Giai đoạn chuẩn bị chung (từ … đến …)'), HID('gd_cbcm', 'Giai đoạn chuẩn bị chuyên môn (từ … đến …)'), HID('tk_td', 'Thời kỳ thi đấu (từ … đến …)'), HID('gd_td', 'Giai đoạn thi đấu: giải, lịch thi đấu'), HID('tk_ct', 'Thời kỳ chuyển tiếp (từ … đến …)'), HID('noi_dung', 'Nội dung huấn luyện cụ thể của chu kỳ (mỗi dòng 1 ý)')],
+          'Mỗi dòng là một chu kỳ. Bấm “Chi tiết” để nhập thời kỳ, giai đoạn và nội dung cụ thể.'),
+        { key: 'khung_mau', label: 'Chèn khung mẫu cho mỗi chu kỳ (nhiệm vụ, bảng tỷ trọng, bảng kế hoạch tuần để điền tiếp trong Word)', type: 'check', default: true },
+        { group: 'Phần II – II. Đề xuất, kiến nghị' },
+        LH('1. Cơ sở sân bãi, dụng cụ, trang thiết bị tập luyện', 'dx1', 2), LH('2. Kiểm tra sức khoẻ, chuyên môn và y học', 'dx2', 2), LH('3. Tập huấn, thi đấu giải', 'dx3', 2), LH('4. Chế độ dinh dưỡng và hồi phục', 'dx4', 2), LH('5. Các điều kiện khác', 'dx5', 2),
+        { group: 'Phụ lục — Danh mục thiết bị, dụng cụ đề nghị mua sắm' },
+        L('ds_tb', 'Thiết bị, dụng cụ', [C('ten', 'Danh mục', 30), C('dvt', 'Đơn vị tính', 12), C('nhan_hieu', 'Nhãn hiệu - Xuất xứ', 20), C('ky_ma_hieu', 'Ký mã hiệu', 14), C('so_luong', 'Số lượng', 10), C('don_gia', 'Đơn giá', 14)]),
+        { group: 'Ký' },
+        { key: 'pt_bo_mon', label: 'Họ tên Phụ trách bộ môn', type: 'text', placeholder: 'Để trống nếu ký tay sau' },
+        fTen('Họ tên đại diện Ban huấn luyện'), fNgay()
+      ],
+      sample: { doi_tuyen: 'Cử tạ', cap: 'Đội tuyển', nam: '2027', so_qd: '76',
+        muc_dich: 'Chuẩn bị lực lượng tham dự SEA Games 34 và Giải vô địch châu Á năm 2027.',
+        ds_bhl: [{ ho_ten: 'Lê Văn Q', chuc_danh: 'HLV trưởng', don_vi: 'TP. Hồ Chí Minh', nam_sinh: '1980', gioi_tinh: 'Nam', trinh_do: 'Thạc sĩ Huấn luyện thể thao', tham_nien: '2005' }],
+        ds_vdv: [{ ho_ten: 'Nguyễn Văn A', nam_sinh: '2004', gioi_tinh: 'Nam', don_vi: 'Hà Nội', hang_can: '61 kg', chieu_cao: '1.62' }],
+        ds_tdqt: [{ ten: 'SEA Games 34', tu: '12/2027', den: '12/2027', dia_diem: 'Malaysia', hlv: '2', vdv: '6', chi_tieu: '3 HCV' }],
+        ds_ck: [{ tu: '05/01/2027', den: '30/06/2027', so_tuan: '25', muc_tieu: 'Giải vô địch châu Á' }],
+        ds_tb: [{ ten: 'Bộ tạ thi đấu', dvt: 'bộ', nhan_hieu: 'Eleiko - Thụy Điển', so_luong: '2', don_gia: '150.000.000' }] },
+      fileName: function (d) { return 'Ke hoach huan luyen nam ' + (d.nam || '') + ' - ' + (d.doi_tuyen || ''); },
+      build: function (d, S) {
+        const nam = d.nam || String(U.year(d.ngay_vb) || new Date().getFullYear()), namTruoc = String((+nam || 2026) - 1);
+        const doiTxt = (d.cap === 'Đội tuyển trẻ' ? 'ĐỘI TUYỂN TRẺ ' : 'ĐỘI TUYỂN ') + TEAM(d);
+        const doiLow = (d.cap === 'Đội tuyển trẻ' ? 'đội tuyển trẻ ' : 'đội tuyển ');
+        const H = function (t) { return P([{ text: t, b: true }], { indent: false, keepNext: true }); };
+        const H2 = function (t) { return P([{ text: t, b: true }], { keepNext: true }); };
+        const I = function (t) { return P([{ text: t, i: true, b: true }], { keepNext: true }); };
+        const CEN = function (t) { return P([{ text: t, b: true }], { align: 'center', indent: false, keepNext: true, after: 2 }); };
+        const CAP = function (t) { return P([{ text: t, b: true, i: true }], { align: 'center', indent: false, size: 13, keepNext: true, after: 3 }); };
+        const txt = function (v, blocks) {
+          const a = String(v || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+          if (!a.length) { blocks.push(P([F('', '……………………………………………………')])); return; }
+          a.forEach(function (x) { blocks.push(/^[-–+•]/.test(x) ? P([x.replace(/^[–•]\s*/, '- ')]) : P([x])); });
+        };
+        const field = function (label, v, blocks) {
+          const a = String(v || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+          if (a.length <= 1) blocks.push(D([label + ': ', a.length ? a[0] : F('', '……………………………')]));
+          else { blocks.push(D([label + ':'])); a.forEach(function (x) { blocks.push(P([x])); }); }
+        };
+        const L2 = function (k) { return people(d, k); };
+        const rowsOr = function (arr, n, fn) { return arr.length ? arr.map(fn) : emptyRows(1, n); };
+        const blocks = [
+          M.title('KẾ HOẠCH HUẤN LUYỆN NĂM ' + nam, [[doiTxt]], { rule: true }),
+          D(['Căn cứ Quyết định số ', docNo(d.so_qd, '/QĐ-TDTTVN'), ' ', FD(d.ngay_qd), ' của Cục Thể dục thể thao Việt Nam về việc tập huấn ' + doiLow, team(d), ' quốc gia năm ' + nam + ';']),
+          D(['Căn cứ kế hoạch hoạt động của ' + S.tenTrungTam + ' năm ' + nam + ';']),
+          D(['Căn cứ thực trạng đội tuyển và các điều kiện đảm bảo;']),
+          D(['Căn cứ lịch thi đấu, tập huấn trong nước và quốc tế năm ' + nam + ';']),
+          P([doiLow.charAt(0).toUpperCase() + doiLow.slice(1), team(d), ' xây dựng kế hoạch năm ' + nam + ' như sau:']),
+          CEN('PHẦN I'), CEN('KẾ HOẠCH CHUNG'),
+          H('I. MỤC ĐÍCH, NHIỆM VỤ'), H2('1. Mục đích')
+        ];
+        txt(d.muc_dich, blocks);
+        blocks.push(H2('2. Nhiệm vụ'), I('a. Nhiệm vụ chung'), P([{ text: 'Nhiệm vụ của Ban huấn luyện:', i: true }]));
+        txt(d.nv_bhl, blocks);
+        blocks.push(P([{ text: 'Nhiệm vụ của VĐV:', i: true }]));
+        txt(d.nv_vdv, blocks);
+        blocks.push(I('b. Nhiệm vụ chuyên môn'));
+        field('Huấn luyện thể lực', d.hl_the_luc, blocks); field('Huấn luyện kỹ thuật', d.hl_ky_thuat, blocks); field('Huấn luyện chiến thuật', d.hl_chien_thuat, blocks);
+        field('Huấn luyện tâm lý', d.hl_tam_ly, blocks); field('Kiểm tra, đánh giá', d.kiem_tra, blocks);
+        // II. Thực trạng
+        const cg = L2('ds_cg'), bhl = L2('ds_bhl'), vdv = L2('ds_vdv');
+        blocks.push(H('II. ĐÁNH GIÁ THỰC TRẠNG'), H2('1. Thực trạng về chuyên gia'),
+          M.table({ size: 11, head: [[{ text: 'TT', rowSpan: 2 }, { text: 'Họ và tên', rowSpan: 2 }, { text: 'Năm sinh', colSpan: 2 }, { text: 'Quốc tịch', rowSpan: 2 }, { text: 'Chuyên môn', rowSpan: 2 }, { text: 'Thành tích huấn luyện tốt nhất', rowSpan: 2 }, { text: 'Kinh phí', rowSpan: 2 }, { text: 'Thời gian thuê', rowSpan: 2 }], [{ text: 'Nam' }, { text: 'Nữ' }]],
+            widths: [6, 18, 8, 8, 11, 12, 17, 10, 10], rows: rowsOr(cg, 9, function (p, i) { const nu = p.gioi_tinh === 'Nữ'; return [String(i + 1), p.ho_ten || '', nu ? '' : (p.nam_sinh || ''), nu ? (p.nam_sinh || '') : '', p.quoc_tich || '', p.chuyen_mon || '', p.thanh_tich || '', p.kinh_phi || '', p.thoi_gian || '']; }) }),
+          H2('2. Thực trạng Ban huấn luyện'),
+          M.table({ size: 11, head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Chức vụ' }, { text: 'Đơn vị' }, { text: 'Năm sinh' }, { text: 'Giới tính' }, { text: 'Trình độ chuyên môn' }, { text: 'Thâm niên huấn luyện' }, { text: 'Thành tích huấn luyện tốt nhất' }]],
+            widths: [6, 17, 10, 12, 8, 8, 15, 10, 14], rows: rowsOr(bhl, 9, function (p, i) { return [String(i + 1), p.ho_ten || '', p.chuc_danh || '', p.don_vi || '', p.nam_sinh || '', p.gioi_tinh || '', p.trinh_do || '', p.tham_nien || '', p.thanh_tich || '']; }) }),
+          H2('3. Thực trạng của ' + doiLow + (d.doi_tuyen || '……') + ' quốc gia'),
+          M.table({ size: 10.5, head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Thông tin cơ bản' }, { text: 'Ưu điểm' }, { text: 'Khuyết điểm' }, { text: 'Biện pháp khắc phục' }, { text: 'Thành tích thi đấu tốt nhất năm ' + namTruoc }, { text: 'Dự báo thành tích năm ' + nam }, { text: 'Tiềm năng phát triển' }]],
+            widths: [5, 12, 23, 10, 10, 10, 10, 10, 10], align: ['center', 'left', 'left', 'left', 'left', 'left', 'left', 'left', 'left'],
+            rows: (vdv.length ? vdv : [{}]).map(function (p, i) {
+              return [String(i + 1), p.ho_ten || '', '1. Đơn vị: ' + (p.don_vi || '') + '\n2. Năm sinh: ' + (p.nam_sinh || '') + '\n3. Giới tính: ' + (p.gioi_tinh || '') + '\n4. Chiều cao (m): ' + (p.chieu_cao || '') + '\n5. Hạng cân: ' + (p.hang_can || '') +
+                '\n6. Thâm niên tập luyện (năm): ' + (p.tham_nien || '') + '\n7. Học văn hóa: ' + (p.hoc_van || '') + '\n8. Tiền sử chấn thương, bệnh lý: ' + (p.tien_su || ''),
+                p.uu_diem || '', p.khuyet_diem || '', p.bien_phap || '', p.thanh_tich || '', p.du_bao || '', p.tiem_nang || ''];
+            }) }),
+          H2('4. Phân tích và đánh giá VĐV đối thủ chính trong các giải thi đấu chính'));
+        [['a) Thế giới (nếu có)', d.dt_tg], ['b) Khu vực Châu Á', d.dt_ca], ['c) Khu vực Đông Nam Á', d.dt_dna]].forEach(function (x) {
+          blocks.push(P([{ text: x[0], i: true }], { keepNext: true }));
+          if (String(x[1] || '').trim()) txt(x[1], blocks);
+        });
+        const dt = L2('ds_dt');
+        blocks.push(CAP('Bảng phân tích và đánh giá VĐV đối thủ chính trong các giải thi đấu chính'),
+          M.table({ size: 11, head: [[{ text: 'STT' }, { text: 'VĐV Việt Nam' }, { text: 'Hạng cân / nội dung' }, { text: 'Thành tích hiện tại' }, { text: 'Đối thủ tranh chấp' }, { text: 'Quốc gia đối thủ' }, { text: 'Thành tích đối thủ' }, { text: 'Giải đấu trọng điểm ' + nam }]],
+            widths: [6, 15, 11, 11, 19, 11, 11, 16], rows: (dt.length ? dt : [{}]).map(function (p, i) {
+              const ds = String(p.doi_thu || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
+              return [String(i + 1), p.vdv || '', p.noi_dung || '', p.thanh_tich || '', (ds.length ? ds : ['', '', '']).map(function (x, k) { return (k + 1) + '. ' + x; }).join('\n'), p.quoc_gia || '', p.thanh_tich_dt || '', p.giai || ''];
+            }) }));
+        // III. Mục tiêu
+        blocks.push(H('III. MỤC TIÊU, CHỈ TIÊU'), H2('1. Mục tiêu'));
+        txt(d.muc_tieu, blocks);
+        blocks.push(H2('2. Chỉ tiêu'));
+        field('Thành tích thi đấu cả đội/từng VĐV', d.chi_tieu, blocks);
+        field('Chỉ số hiệu suất KPI', d.kpi, blocks);
+        const ct = L2('ds_ct');
+        blocks.push(CAP('Bảng chỉ tiêu thành tích'),
+          M.table({ size: 11, head: [[{ text: 'TT', rowSpan: 2 }, { text: 'Họ và tên', rowSpan: 2 }, { text: 'Năm sinh', colSpan: 2 }, { text: 'Nội dung / hạng cân', rowSpan: 2 }, { text: 'Dự kiến thành tích', colSpan: 3 }, { text: 'Giải thi đấu', rowSpan: 2 }], [{ text: 'Nam' }, { text: 'Nữ' }, { text: 'HCV' }, { text: 'HCB' }, { text: 'HCĐ' }]],
+            widths: [6, 22, 8, 8, 13, 7, 7, 7, 22], rows: rowsOr(ct, 9, function (p, i) { const nu = p.gioi_tinh === 'Nữ'; return [String(i + 1), p.ho_ten || '', nu ? '' : (p.nam_sinh || ''), nu ? (p.nam_sinh || '') : '', p.noi_dung || '', p.hcv || '', p.hcb || '', p.hcd || '', p.giai || '']; }) }));
+        // IV. Lịch
+        const giaiT = function (arr) {
+          return M.table({ size: 11, head: [[{ text: 'TT', rowSpan: 2 }, { text: 'Tên giải', rowSpan: 2 }, { text: 'Thời gian', colSpan: 2 }, { text: 'Địa điểm', rowSpan: 2 }, { text: 'Số lượng', colSpan: 2 }, { text: 'Chỉ tiêu', rowSpan: 2 }, { text: 'Kinh phí', rowSpan: 2 }], [{ text: 'Từ' }, { text: 'Đến' }, { text: 'HLV, CG' }, { text: 'VĐV' }]],
+            widths: [6, 22, 10, 10, 14, 8, 8, 11, 11], rows: rowsOr(arr, 9, function (p, i) { return [String(i + 1), p.ten || '', p.tu || '', p.den || '', p.dia_diem || '', p.hlv || '', p.vdv || '', p.chi_tieu || '', p.kinh_phi || '']; }) });
+        };
+        const thT = function (arr) {
+          return M.table({ size: 11, head: [[{ text: 'TT', rowSpan: 2 }, { text: 'Nội dung tập huấn', rowSpan: 2 }, { text: 'Thời gian', colSpan: 2 }, { text: 'Địa điểm', rowSpan: 2 }, { text: 'Số lượng', colSpan: 2 }, { text: 'Kinh phí', rowSpan: 2 }], [{ text: 'Từ' }, { text: 'Đến' }, { text: 'HLV, CG' }, { text: 'VĐV' }]],
+            widths: [6, 26, 11, 11, 16, 9, 9, 12], rows: rowsOr(arr, 8, function (p, i) { return [String(i + 1), p.ten || '', p.tu || '', p.den || '', p.dia_diem || '', p.hlv || '', p.vdv || '', p.kinh_phi || '']; }) });
+        };
+        blocks.push(H('IV. LỊCH TẬP HUẤN VÀ THI ĐẤU (DỰ KIẾN)'), H2('1. Lịch thi đấu'), I('a. Thi đấu quốc tế'), giaiT(L2('ds_tdqt')), I('b. Thi đấu trong nước'), giaiT(L2('ds_tdtn')),
+          H2('2. Lịch tập huấn'), I('a. Tập huấn ngoài nước'), thT(L2('ds_thnn')), I('b. Tập huấn trong nước'), thT(L2('ds_thtn')),
+          H('V. ĐIỀU KIỆN ĐẢM BẢO'));
+        [['1. Cơ sở sân bãi, dụng cụ, trang thiết bị tập luyện', d.dk1], ['2. Dụng cụ, trang thiết bị tập luyện - thi đấu (phần phụ lục đính kèm)', d.dk2], ['3. Kiểm tra sức khoẻ, chuyên môn và y học', d.dk3], ['4. Chế độ dinh dưỡng và hồi phục', d.dk4], ['5. Các điều kiện khác', d.dk5]].forEach(function (x) {
+          blocks.push(H2(x[0])); txt(x[1], blocks);
+        });
+        blocks.push(M.sign([[cell(S.phongQLHLTat), cell('PHỤ TRÁCH BỘ MÔN', d.pt_bo_mon || ' '), cell('BAN HUẤN LUYỆN', d.ten_hlv || ' ')]], { compact: true }));
+        // PHẦN II
+        const ck = L2('ds_ck');
+        blocks.push(M.pageBreak(), CEN('PHẦN II'), CEN('KẾ HOẠCH HUẤN LUYỆN CHUYÊN MÔN'), H('I. CHU KỲ HUẤN LUYỆN NĂM'),
+          P(['Căn cứ mục đích, nhiệm vụ và lịch thi đấu, kế hoạch huấn luyện năm của đội được chia thành ' + (ck.length ? withNum(ck.length) : '……') + ' chu kỳ.']));
+        const r = function (v) { return v && String(v).trim() ? String(v).trim() : '…… đến ……'; };
+        const tyTrong = function (tdkt) {
+          return M.table({ size: 11, head: [[{ text: 'Huấn luyện' }, { text: 'Tỷ lệ (%)' }, { text: 'Phân loại' }, { text: 'Tỷ lệ (%)' }, { text: 'Số giờ tập' }]], widths: [24, 14, 24, 14, 24],
+            rows: [['Thể lực', '', 'Thể lực chung', '', ''], ['', '', 'Chuyên môn', '', ''], ['Kỹ - chiến thuật', '', 'Kỹ thuật', '', ''], ['', '', 'Chiến thuật', '', ''], [tdkt ? 'Thi đấu kiểm tra - Tâm lý' : 'Tâm lý', '', '', '', '']] });
+        };
+        const tuan = function () {
+          return M.table({ size: 11, head: [[{ text: 'Thời gian' }, { text: 'Thứ 2' }, { text: 'Thứ 3' }, { text: 'Thứ 4' }, { text: 'Thứ 5' }, { text: 'Thứ 6' }, { text: 'Thứ 7' }]], widths: [16, 14, 14, 14, 14, 14, 14],
+            rows: [['Sáng', '', '', '', '', '', ''], ['Chiều (học văn hóa)', '', '', '', '', '', ''], ['Chiều', '', '', '', '', '', '']] });
+        };
+        (ck.length ? ck : [{}]).forEach(function (c, i) {
+          const n = i + 1;
+          blocks.push(H2(n + '. Chu kỳ ' + n + ': Từ ' + (c.tu || '……') + ' đến ' + (c.den || '……') + ' (' + (c.so_tuan || '……') + ' tuần)'), P(['Mục tiêu: Chuẩn bị cho ', Fd(c.muc_tieu, '……………')]));
+          if (d.khung_mau) {
+            blocks.push(P([{ text: n + '.1. Thời kỳ chuẩn bị: ' + r(c.tk_cb), b: true }], { keepNext: true }), P(['Mục tiêu:']),
+              D(['Phát triển năng lực thể chất chung.']), D(['Phát triển năng lực vận động đặc thù cho môn thể thao (chuyên môn).']), D(['Phát triển, hoàn thiện kỹ chiến thuật.']), D(['Phát triển năng lực tâm lý.']), D(['Phát triển kiến thức về lý thuyết, phương pháp, luật thi đấu cho VĐV.']),
+              I('Giai đoạn chuẩn bị chung: ' + r(c.gd_cbc)), P(['a) Nhiệm vụ:']),
+              D(['Kiểm tra sức khoẻ, chuyên môn (test);']), D(['Phát triển thể lực chung (sức mạnh chung, sức mạnh tối đa, sức bền ưa khí, tốc độ, sức nhanh linh hoạt…);']), D(['Phát triển thể lực chuyên môn (sức mạnh tốc độ, sức mạnh bền, sức bền yếm khí, tốc độ, linh hoạt chuyên môn…);']), D(['Phát triển, củng cố kỹ chiến thuật; phát triển năng lực tâm lý; kiến thức lý thuyết, luật thi đấu; học văn hoá (VĐV năng khiếu/trẻ).']),
+              P(['b) Tỷ trọng các nội dung huấn luyện:'], { keepNext: true }), tyTrong(false),
+              P(['c) Chương trình huấn luyện cụ thể (theo nhiệm vụ): thể lực, kỹ chiến thuật (bài tập, lượng vận động…), tâm lý.']),
+              P(['d) Kế hoạch huấn luyện tuần:'], { keepNext: true }), tuan(),
+              I('Giai đoạn chuẩn bị chuyên môn: ' + r(c.gd_cbcm)), P(['a) Nhiệm vụ:']),
+              D(['Duy trì thể lực chung; phát triển thể lực chuyên môn;']), D(['Củng cố, hoàn thiện kỹ chiến thuật; chuẩn bị năng lực tâm lý thi đấu;']), D(['Kiểm tra chuyên môn; học văn hoá (VĐV năng khiếu/trẻ).']),
+              P(['b) Tỷ trọng các nội dung huấn luyện:'], { keepNext: true }), tyTrong(true),
+              P(['c) Kế hoạch huấn luyện tuần:'], { keepNext: true }), tuan(),
+              P([{ text: n + '.2. Thời kỳ thi đấu: ' + r(c.tk_td), b: true }], { keepNext: true }),
+              D(['Tiếp tục phát triển các năng lực vận động và năng lực tâm lý phù hợp với môn thể thao; củng cố và hoàn thiện kỹ chiến thuật; duy trì trạng thái thể lực tốt nhất.']),
+              D(['Giai đoạn chuẩn bị thi đấu: thi đấu kiểm tra, giao hữu để đánh giá toàn diện; giảm cường độ và khối lượng; thực hiện các điều chỉnh cần thiết.']),
+              D(['Giai đoạn thi đấu: ', Fd(c.gd_td, 'thi đấu giải ……, lịch thi đấu ……'), '; điều chỉnh lượng vận động, hồi phục.']),
+              P([{ text: n + '.3. Thời kỳ chuyển tiếp: ' + r(c.tk_ct), b: true }], { keepNext: true }),
+              D(['Tổng kết, đánh giá kế hoạch chu kỳ ' + n + ' và điều chỉnh cho chu kỳ tiếp theo;']), D(['Nghỉ ngơi hồi phục, điều trị chấn thương (nếu có).']));
+          }
+          if (String(c.noi_dung || '').trim()) txt(c.noi_dung, blocks);
+        });
+        blocks.push(H('II. ĐỀ XUẤT, KIẾN NGHỊ'));
+        [['1. Cơ sở sân bãi, dụng cụ, trang thiết bị tập luyện', d.dx1], ['2. Kiểm tra sức khoẻ, chuyên môn và y học', d.dx2], ['3. Tập huấn, thi đấu giải', d.dx3], ['4. Chế độ dinh dưỡng và hồi phục', d.dx4], ['5. Các điều kiện khác', d.dx5]].forEach(function (x) {
+          blocks.push(H2(x[0])); txt(x[1], blocks);
+        });
+        // Phụ lục
+        const tb = L2('ds_tb');
+        const num = function (v) { const n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+        const vnd = function (n) { return n ? Math.round(n).toLocaleString('vi-VN') : ''; };
+        let tong = 0;
+        const tbRows = rowsOr(tb, 8, function (p, i) { const tt = num(p.so_luong) * num(p.don_gia); tong += tt; return [String(i + 1), p.ten || '', p.dvt || '', p.nhan_hieu || '', p.ky_ma_hieu || '', p.so_luong || '', p.don_gia || '', vnd(tt)]; });
+        tbRows.push({ b: true, cells: [{ runs: 'TỔNG CỘNG', span: 7, align: 'center' }, { runs: vnd(tong), align: 'right' }] });
+        blocks.push(M.pageBreak(), M.appendixTitle([['PHỤ LỤC'], ['DANH MỤC THIẾT BỊ, DỤNG CỤ ĐỀ NGHỊ MUA SẮM NĂM ' + nam]], ['(Kèm theo Kế hoạch huấn luyện năm ' + nam + ' ' + doiLow, team(d), ')']),
+          M.table({ size: 11, head: [[{ text: 'STT' }, { text: 'Danh mục' }, { text: 'Đơn vị tính' }, { text: 'Nhãn hiệu - Xuất xứ' }, { text: 'Ký mã hiệu' }, { text: 'Số lượng' }, { text: 'Đơn giá' }, { text: 'Thành tiền' }]],
+            widths: [6, 21, 8, 15, 10, 8, 15, 17], align: ['center', 'left', 'center', 'left', 'center', 'center', 'right', 'right'], rows: tbRows }));
+        return { formCode: 'M28', header: { left: orgCenter(S), leftAfter: [{ text: doiTxt, b: true }], date: placeDate(d, S) }, blocks: blocks, notes: [NOTE_1, NOTE_END] };
+      }
+    });
+  })();
+
   // Sắp xếp M17 → M27 theo thứ tự mã
   (function () {
     const idx = T.findIndex(function (t) { return t.id === 'M17'; });

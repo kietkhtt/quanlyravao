@@ -58,13 +58,13 @@
   function byTag(node, tag) { return Array.prototype.slice.call(node.getElementsByTagNameNS('*', tag)); }
   function textOf(node) { return byTag(node, 't').map(function (t) { return t.textContent; }).join(''); }
 
-  X.read = function (buf) {
+  X.read = function (buf, opt) {
     const zip = new window.PizZip(buf);
     const wbRels = zip.file('xl/_rels/workbook.xml.rels');
     const wb = zip.file('xl/workbook.xml');
     if (!wb) throw new Error('File không phải Excel .xlsx hợp lệ.');
     // sheet đầu tiên theo thứ tự trong workbook
-    const first = byTag(parseXml(wb.asText()), 'sheet')[0];
+    const first = byTag(parseXml(wb.asText()), 'sheet')[(opt && opt.index) || 0];
     let path = 'xl/worksheets/sheet1.xml';
     if (first && wbRels) {
       const rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
@@ -114,6 +114,18 @@
       out[r] = arr;
     });
     return out.map(function (r) { return r || []; });
+  };
+
+  // Đọc mọi trang tính: [{name, rows}]
+  X.readAll = function (buf) {
+    const zip = new window.PizZip(buf);
+    const wb = zip.file('xl/workbook.xml');
+    if (!wb) throw new Error('File không phải Excel .xlsx hợp lệ.');
+    return byTag(parseXml(wb.asText()), 'sheet').map(function (sh, i) {
+      let rows = [];
+      try { rows = X.read(buf, { index: i }); } catch (e) { rows = []; }
+      return { name: sh.getAttribute('name') || ('Sheet' + (i + 1)), rows: rows };
+    });
   };
 
   // Đọc CSV (dấu phẩy hoặc chấm phẩy, có ngoặc kép)

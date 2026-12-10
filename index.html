@@ -69,6 +69,7 @@
           <div class="form-tools">
             <button class="btn ghost sm" id="btn-sample" title="Điền dữ liệu ví dụ để xem thử">Điền dữ liệu mẫu</button>
             <button class="btn sm primary" id="btn-qd" hidden title="Tải file PDF hoặc ảnh Quyết định tập huấn để tự điền số, ngày QĐ, đội tuyển, thời gian, danh sách">Đọc từ Quyết định (PDF/ảnh)</button>
+            <button class="btn sm primary" id="btn-file" hidden title="Tải file Word, Excel hoặc PDF/ảnh lên để phần mềm tự lấy thông tin và điền vào mẫu">Tải file lên (Word/Excel/PDF)</button>
             <button class="btn sm primary" id="btn-batch" hidden title="Nhập danh sách từ Excel, xuất nhiều hợp đồng cùng lúc">Tạo hàng loạt từ Excel</button>
             <button class="btn ghost sm" id="btn-clear" title="Xoá toàn bộ dữ liệu đã nhập của biểu mẫu này">Làm mới</button>
             <span class="autosave" id="autosave" aria-live="polite"></span>
@@ -115,7 +116,7 @@
       <div class="view-head">
         <div>
           <h1>Danh mục biểu mẫu</h1>
-          <p class="muted">Biểu mẫu dựng sẵn chia theo nhóm (M01–M27, Hợp đồng lao động HĐ-M1–M8, mẫu Phòng QLCT,TB QT01–QT05) và các biểu mẫu Word tự thêm. Bấm tên nhóm để mở/thu gọn. Có thể <b>kéo-thả một hoặc nhiều file Word</b> vào trang này để thêm nhanh.</p>
+          <p class="muted">Biểu mẫu dựng sẵn chia theo nhóm (M01–M28, Hợp đồng lao động HĐ-M1–M8, mẫu Phòng QLCT,TB QT01–QT05) và các biểu mẫu Word tự thêm. Bấm tên nhóm để mở/thu gọn. Có thể <b>kéo-thả một hoặc nhiều file Word</b> vào trang này để thêm nhanh.</p>
         </div>
         <div class="head-actions">
           <input type="search" id="forms-search" placeholder="Tìm biểu mẫu…">
@@ -201,5 +202,6 @@
   <script src="assets/js/app.js"></script>
   <script src="assets/js/batch.js"></script>
   <script src="assets/js/qdreader.js"></script>
+  <script src="assets/js/fileimport.js"></script>
 </body>
 </html>

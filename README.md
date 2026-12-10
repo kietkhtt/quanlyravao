@@ -51,6 +51,7 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 | 20 | M20 / M21 | Tờ trình đề xuất danh sách tập huấn (gửi Trung tâm / gửi Cục), kèm Phụ lục khổ ngang |
 | 21 | M22 / M23 | Kế hoạch tham dự giải (Thủ Đức / các Ban) |
 | 22 | M24 / M25 | Tờ trình nghỉ Lễ, Tết (các Ban / Thủ Đức), kèm danh sách |
+| 24 | M28 | Kế hoạch huấn luyện năm (Phần I chung, Phần II chuyên môn theo chu kỳ, Phụ lục thiết bị), tải file Word/Excel/PDF lên để tự điền |
 | 23 | M27 | Báo cáo tổng kết công tác huấn luyện năm của Ban huấn luyện (8 bảng) |
 | 16 | HĐ-M1 → HĐ-M8 | Hợp đồng lao động HLV (trẻ, trưởng trẻ, trưởng tuyển, tuyển) và VĐV (trẻ, tuyển, dưới 15 tuổi) |
 
@@ -86,6 +87,13 @@ Nút **“Đọc từ Quyết định (PDF/ảnh)”**: chọn file PDF hoặc �
 - Bản xem trước chia trang A4 đúng như file Word (cùng cỡ chữ, giãn dòng, lề); đoạn văn dài được tách giữa 2 trang, bảng danh sách tách theo hàng và lặp lại tiêu đề.
 - Khối ký luôn đi cùng “Trân trọng” và dòng nội dung cuối, không đứng một mình ở trang sau.
 - Nếu trang cuối chỉ còn ít nội dung, phần mềm tự giảm nhẹ khoảng cách đoạn và giãn dòng (vẫn trong giới hạn NĐ 30: cách dòng từ đơn đến 1,5) để gọn trang. File Word ghi rõ kiểu giãn dòng nên Word, LibreOffice, WPS hiển thị như nhau.
+
+## M28 — Kế hoạch huấn luyện năm: tải file lên để tự điền
+
+Nút **“Tải file lên (Word/Excel/PDF)”** ở mẫu M28: chọn kế hoạch đã có dạng **Word (.docx)**, **Excel (.xlsx)** hoặc **PDF/ảnh**. Phần mềm đọc ngay trên máy, tự nhận các mục (mục đích, nhiệm vụ, nhiệm vụ chuyên môn, đối thủ, mục tiêu, chỉ tiêu, KPI, điều kiện đảm bảo, chu kỳ, đề xuất) và các bảng (chuyên gia, BHL, VĐV, đối thủ, chỉ tiêu, lịch thi đấu quốc tế/trong nước, tập huấn ngoài/trong nước, thiết bị), hiện danh sách để chọn rồi điền vào mẫu.
+- Word, Excel: đọc cả nội dung và các bảng. PDF/ảnh: đọc các mục văn bản (bảng trong PDF mất cấu trúc, nên nhập bảng từ Word/Excel).
+- “Tải Excel mẫu (mỗi bảng 1 trang tính)”: trang “Thông tin chung” (có cột mã) + mỗi bảng một trang; điền rồi tải lên lại.
+- File .doc/.xls đời cũ: mở bằng Word/Excel rồi lưu thành .docx/.xlsx.
 
 ## Danh sách: nhập / xuất Excel
 

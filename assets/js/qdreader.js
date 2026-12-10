@@ -124,7 +124,7 @@
     return rows.map(function (r) { return r.parts.map(function (p) { return p.s.replace(/\s+/g, ' ').trim(); }).filter(Boolean).join(' | '); }).join('\n');
   }
   // Gom các mảnh chữ của pdf.js thành dòng theo toạ độ
-  function itemsToLines(items) {
+  function itemsToLines(items, raw) {
     const rows = [];
     items.forEach(function (it) {
       if (!it.str || !it.str.trim()) return;
@@ -145,6 +145,8 @@
       });
       r.parts = merged;
     });
+    // raw: giữ nguyên từng dòng (không gom thành bảng) — dùng khi đọc văn bản dài như kế hoạch
+    if (raw) return rows.slice().sort(function (a, b) { return a.yd - b.yd; }).map(function (r) { return r.parts.map(function (q) { return q.s; }).join(' '); }).join('\n');
     return rowsToText(rows);
   }
   // Kết quả OCR -> dòng có toạ độ (gộp từ gần nhau thành cụm)
@@ -235,7 +237,8 @@
     return c.toDataURL('image/jpeg', 0.85);
   }
 
-  async function readFile(file, progress) {
+  async function readFile(file, progress, opt) {
+    opt = opt || {};
     progress = progress || function () {};
     const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name);
     if (isPdf) {
@@ -254,13 +257,13 @@
         const tc = await page.getTextContent();
         let items = tc.items;
         try { items = items.concat(await sigFieldItems(page, progress)); } catch (e) { console.warn('Không đọc được ô ký số:', e); }
-        text += itemsToLines(items) + '\n';
+        text += itemsToLines(items, !!opt.raw) + '\n';
       }
       if (text.replace(/\s/g, '').length > 80) {
         // Số, ngày văn bản là ảnh (không phải chữ): nhận dạng chữ riêng phần đầu trang 1
         const headTxt = text.slice(0, Math.max(200, text.search(/Căn cứ|Kính gửi|QUYẾT ĐỊNH/)));
         const flatHead = headTxt.replace(/\s+/g, ' ');
-        if (!/Số\s*[:.]?\s*\d/.test(flatHead) || !/ngày\s*\d{1,2}\s*[.,]?\s*tháng\s*\d{1,2}/i.test(flatHead)) {
+        if (!opt.raw && (!/Số\s*[:.]?\s*\d/.test(flatHead) || !/ngày\s*\d{1,2}\s*[.,]?\s*tháng\s*\d{1,2}/i.test(flatHead))) {
           try {
             const p1 = await doc.getPage(1);
             const rp = await renderPage(p1, 3);
@@ -572,9 +575,11 @@
           else delete o2.chuc_danh;
           grp[g].push(o2);
         });
-        Object.keys(grp).forEach(function (g) {
-          const key = cfg.split[g]; if (!key || !grp[g].length) return;
-          d[key] = (over || !(d[key] || []).length) ? grp[g] : (d[key] || []).concat(grp[g]); n++;
+        // gộp theo danh sách đích (nhiều nhóm có thể cùng đổ vào 1 danh sách)
+        const byKey = {};
+        Object.keys(grp).forEach(function (g) { const key = cfg.split[g]; if (key && grp[g].length) byKey[key] = (byKey[key] || []).concat(grp[g]); });
+        Object.keys(byKey).forEach(function (key) {
+          d[key] = (over || !(d[key] || []).length) ? byKey[key] : (d[key] || []).concat(byKey[key]); n++;
         });
       } else if (rows.length && (over || !(d[cfg.people] || []).length)) { d[cfg.people] = rows; n++; }
       else if (rows.length) { d[cfg.people] = (d[cfg.people] || []).concat(rows); n++; }

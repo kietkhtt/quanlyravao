@@ -293,6 +293,7 @@
     meta.innerHTML = html;
     $('#btn-batch').hidden = !t.contract;
     $('#btn-qd').hidden = !t.qdImport;
+    $('#btn-file').hidden = !t.fileImport;
     if (t.qdImport) $('#btn-qd').textContent = t.qdImport.mode === 'cv' ? 'Đọc từ công văn đề nghị (PDF/ảnh)' : 'Đọc từ Quyết định (PDF/ảnh)';
     $$('[data-place]', meta).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -1763,6 +1764,7 @@
     $('#btn-help').addEventListener('click', showHelp);
     $('#btn-batch').addEventListener('click', function () { window.QLHL_BATCH.open(window.QLHL_APP); });
     $('#btn-qd').addEventListener('click', function () { window.QLHL_QD.open(window.QLHL_APP); });
+    $('#btn-file').addEventListener('click', function () { window.QLHL_FILEIMPORT.open(window.QLHL_APP); });
     $('#dlg').addEventListener('change', function (e) {
       if (e.target.id === 'c-file') { const n = $('#c-multi-note'); if (n) n.hidden = e.target.files.length < 2; }
     });
