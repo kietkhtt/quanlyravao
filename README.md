@@ -94,6 +94,8 @@ Nút **“Tải file lên (Word/Excel/PDF)”** ở mẫu M28: chọn kế hoạ
 - Word, Excel: đọc cả nội dung và các bảng. PDF/ảnh: đọc các mục văn bản (bảng trong PDF mất cấu trúc, nên nhập bảng từ Word/Excel).
 - “Tải Excel mẫu (mỗi bảng 1 trang tính)”: trang “Thông tin chung” (có cột mã) + mỗi bảng một trang; điền rồi tải lên lại.
 - File .doc/.xls đời cũ: mở bằng Word/Excel rồi lưu thành .docx/.xlsx.
+- Phần II nhập đầy đủ như mẫu: mỗi chu kỳ (bấm “Chi tiết”) có thời kỳ chuẩn bị, giai đoạn chuẩn bị chung / chuẩn bị chuyên môn (nhiệm vụ, chương trình thể lực – kỹ chiến thuật – tâm lý), thời kỳ thi đấu (giai đoạn chuẩn bị thi đấu, giai đoạn thi đấu), thời kỳ chuyển tiếp; danh sách **Tỷ trọng nội dung huấn luyện** và **Kế hoạch huấn luyện tuần** theo chu kỳ, giai đoạn. Đọc từ Word: bảng tỷ trọng, kế hoạch tuần tự gắn đúng chu kỳ, giai đoạn theo vị trí trong file.
+- Mục để trống: in nội dung gợi ý của mẫu (hoặc dòng chấm nếu bỏ chọn); bảng chưa nhập in trống để điền tay. Có thêm “Phụ lục các biểu mẫu có liên quan khác”.
 
 ## Danh sách: nhập / xuất Excel
 

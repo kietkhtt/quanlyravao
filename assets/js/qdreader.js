@@ -246,7 +246,7 @@
       const pdfjs = await loadPdfjs();
       // wasmUrl: giải mã ảnh JBIG2/JPEG2000 (số, ngày do hệ thống ký số chèn vào thường là ảnh JBIG2)
       const doc = await pdfjs.getDocument({ data: new Uint8Array(await U.readFileAsArrayBuffer(file)), wasmUrl: BASE + 'pdfjs/wasm/', standardFontDataUrl: BASE + 'pdfjs/standard_fonts/' }).promise;
-      const n = Math.min(doc.numPages, 8);
+      const n = Math.min(doc.numPages, opt.maxPages || 8);
       let text = '', thumb = '';
       try {
         const p1 = await doc.getPage(1);

@@ -77,7 +77,7 @@
     return { lines: lines, tables: tables, kv: kv, method: 'Excel (.xlsx)' };
   }
   async function pdfExtract(file, progress) {
-    const res = await window.QLHL_QD.readFile(file, progress, { raw: true });
+    const res = await window.QLHL_QD.readFile(file, progress, { raw: true, maxPages: 60 });
     const lines = String(res.text || '').split('\n').map(function (l) { return clean(l.replace(/\s*\|\s*/g, ' ')); }).filter(Boolean);
     return { lines: lines.filter(function (l) { return l.indexOf('§ROW§') !== 0; }), tables: [], rowsText: res.text, method: res.method, thumb: res.thumb };
   }
@@ -144,13 +144,13 @@
     ['dk1', /^1\.?\s*co so san bai/], ['dk2', /^2\.?\s*dung cu/], ['dk3', /^3\.?\s*kiem tra suc khoe/], ['dk4', /^4\.?\s*che do dinh duong/], ['dk5', /^5\.?\s*cac dieu kien khac/],
     ['', /^(phong qlhl|phu trach bo mon|ban huan luyen)\b/], ['', /^phan ii\b/], ['__ck', /^i\.?\s*chu ky huan luyen/],
     ['', /^ii\.?\s*de xuat/], ['dx1', /^1\.?\s*co so san bai/], ['dx2', /^2\.?\s*kiem tra suc khoe/], ['dx3', /^3\.?\s*tap huan/], ['dx4', /^4\.?\s*che do dinh duong/], ['dx5', /^5\.?\s*cac dieu kien khac/],
-    ['', /^phu luc\b/]
+    ['', /^phu luc\b/], ['pl_khac', /^phu luc cac bieu mau/]
   ];
   const GUIDE = /^\(?(phan cong nhiem vu cu the|theo dac thu|mau |phan phu luc)/;
   function sectionTexts(lines, out) {
     let cur = -1, key = '';
     const buf = {}, ckLines = [];
-    lines.forEach(function (raw) {
+    lines.forEach(function (raw, li) {
       const l = clean(raw), f = fold(l);
       if (!l || /^\d{1,2}$/.test(l)) return; // số trang
       // tìm mốc tiếp theo (không quay lại mốc trước)
@@ -163,34 +163,63 @@
         }
       }
       if (!key) return;
-      if (key === '__ck') { ckLines.push(l); return; }
+      if (key === '__ck') { ckLines.push({ l: l, i: li }); return; }
       if (isFiller(l) || GUIDE.test(f)) return;
       (buf[key] = buf[key] || []).push(l);
     });
     Object.keys(buf).forEach(function (k) { if (buf[k].length) out[k] = buf[k].join('\n'); });
     return ckLines;
   }
-  function parseChuKy(lines) {
+  // Phần II: từng chu kỳ -> thời kỳ, giai đoạn, nhiệm vụ, chương trình; ghi lại vị trí để gắn bảng tỷ trọng / tuần
+  function parseChuKy(lines, marks) {
     const list = [];
-    let c = null;
-    lines.forEach(function (l) {
-      const f = fold(l);
-      const m = f.match(/^(\d+)\.?\s*chu ky\s*(\d+)\s*:?\s*(.*)$/);
+    let c = null, st = '', sub = '', key = '';
+    const add = function (k, v) { v = clean(v); if (!v || isFiller(v)) return; c[k] = c[k] ? c[k] + '\n' + v : v; };
+    const time = function (l) { const x = l.replace(/^[^:]*:\s*/, '').replace(/\s*Mục tiêu\s*:?\s*$/i, ''); return isFiller(x) || !/\d/.test(x) ? '' : clean(x); };
+    const STAGE = { cbc: ['nv_cbc', 'ct_cbc_tl', 'ct_cbc_kct', 'ct_cbc_tlg'], cbcm: ['nv_cbcm', 'ct_cbcm_tl', 'ct_cbcm_kct', 'ct_cbcm_tlg'], cbtd: ['nv_cbtd', 'ct_cbtd', 'ct_cbtd', 'ct_cbtd'] };
+    const GDN = { cbc: 'Chuẩn bị chung', cbcm: 'Chuẩn bị chuyên môn', cbtd: 'Chuẩn bị thi đấu' };
+    lines.forEach(function (o) {
+      const l = o.l.replace(/^[-–+•]\s*/, ''), f = fold(l);
+      const m = f.match(/^(?:\d+\.?\s*)?chu ky\s*(\d+)\b\s*:?\s*(.*)$/);
       if (m) {
-        c = { noi_dung: [] };
-        const r = l.match(/[Tt]ừ\s*(.+?)\s*(?:đến|-|–)\s*([^()]+?)\s*(?:\((\d+)\s*tuần\))?\s*$/);
+        if (/tuong tu/.test(m[2]) && !/\d{1,2}[\/.]\d/.test(m[2])) { c = null; return; }
+        c = { _n: +m[1] }; st = ''; sub = ''; key = '';
+        const r = l.match(/[Tt]ừ\s*(.+?)\s*(?:đến|Đến|-|–)\s*([^()]+?)\s*(?:\((\d+)\s*tuần\))?\s*$/);
         if (r) { if (!isFiller(r[1])) c.tu = clean(r[1]); if (!isFiller(r[2])) c.den = clean(r[2]); if (r[3]) c.so_tuan = r[3]; }
-        list.push(c); return;
+        list.push(c); marks.push({ i: o.i, ck: c._n, gd: '' }); return;
       }
       if (!c) return;
+      const mark = function (g) { st = g; sub = ''; key = ''; marks.push({ i: o.i, ck: c._n, gd: GDN[g] || '' }); };
       let mm;
-      if ((mm = l.match(/^Mục tiêu\s*:\s*(?:Chuẩn bị cho\s*)?(.*)$/i)) && !c.muc_tieu) { if (!isFiller(mm[1])) c.muc_tieu = clean(mm[1]); return; }
-      const sp = function (re, k) { const x = l.match(re); if (x && !isFiller(x[1]) && !c[k]) { c[k] = clean(x[1]).replace(/\s*Mục tiêu:?\s*$/i, ''); return true; } return false; };
-      if (sp(/Thời kỳ chuẩn bị\s*:\s*(.+)/i, 'tk_cb') || sp(/Giai đoạn chuẩn bị chung\s*:\s*(.+)/i, 'gd_cbc') || sp(/Giai đoạn chuẩn bị chuyên môn\s*:\s*(.+)/i, 'gd_cbcm') ||
-        sp(/Thời kỳ thi đấu\s*:\s*(.+)/i, 'tk_td') || sp(/Thời kỳ chuyển tiếp\s*:\s*(.+)/i, 'tk_ct')) { c.noi_dung.push(l); return; }
-      if (!isFiller(l)) c.noi_dung.push(l);
+      if (/^muc tieu\s*:/.test(f) && !st && !c.muc_tieu) { mm = l.match(/:\s*(?:Chuẩn bị cho\s*)?(.*)$/i); if (mm && !isFiller(mm[1].replace(/^giải\s*/i, ''))) c.muc_tieu = clean(mm[1]); return; }
+      if (/^(\d+(\.\d+)*\.?\s*)?thoi ky chuan bi\b/.test(f)) { mark('cb'); if (time(l)) c.tk_cb = time(l); key = 'mt_cb'; return; }
+      if (/^(\d+(\.\d+)*\.?\s*)?giai doan chuan bi chung\b/.test(f)) { mark('cbc'); if (time(l)) c.gd_cbc = time(l); return; }
+      if (/^(\d+(\.\d+)*\.?\s*)?giai doan chuan bi chuyen mon\b/.test(f)) { mark('cbcm'); if (time(l)) c.gd_cbcm = time(l); return; }
+      if (/^(\d+(\.\d+)*\.?\s*)?thoi ky thi dau\b/.test(f)) { mark('td'); if (time(l)) c.tk_td = time(l); key = 'mt_td'; return; }
+      if (/^(\d+(\.\d+)*\.?\s*)?giai doan chuan bi thi dau\b/.test(f)) { mark('cbtd'); if (time(l)) c.gd_cbtd = time(l); return; }
+      if (/^(\d+(\.\d+)*\.?\s*)?giai doan thi dau\b/.test(f)) { mark('gdtd'); if (time(l)) c.tg_td = time(l); key = 'dc_td'; return; }
+      if (/^(\d+(\.\d+)*\.?\s*)?thoi ky chuyen tiep\b/.test(f)) { mark('ct'); if (time(l)) c.tk_ct = time(l); key = 'nd_ct'; return; }
+      if (/^muc tieu\s*:?\s*$/.test(f)) return;
+      if (/^(\(?mau |dac diem chung\b)/.test(f) && !/^dac diem\s*:/.test(f)) return;
+      const S = STAGE[st];
+      if (S) {
+        if (/^([a-d][).]\s*)?nhiem vu/.test(f)) { sub = 'nv'; key = S[0]; return; }
+        if (/^([a-d][).]\s*)?(ty trong|ty le)/.test(f)) { sub = 'tt'; key = ''; return; }
+        if (/^([a-d][).]\s*)?xay dung cac chuong trinh/.test(f)) { sub = 'ct'; key = S[1]; return; }
+        if (/^([a-d][).]\s*)?ke hoach (huan luyen )?tuan/.test(f)) { sub = 'tuan'; key = ''; return; }
+        if (sub === 'ct' && st !== 'cbtd') {
+          if ((mm = l.match(/^Thể lực\s*:?\s*(.*)$/i))) { key = S[1]; add(key, mm[1]); return; }
+          if ((mm = l.match(/^Kỹ[\s-]*chiến thuật\s*:?\s*(.*)$/i))) { key = S[2]; add(key, mm[1]); return; }
+          if ((mm = l.match(/^Tâm lý\s*:?\s*(.*)$/i))) { key = S[3]; add(key, mm[1]); return; }
+        }
+      }
+      if (S && (sub === 'tt' || sub === 'tuan')) return; // dòng của bảng (PDF) -> bảng nhập từ Word/Excel
+      if (st === 'gdtd' && /^thi dau giai/.test(f)) { add('gd_td', l.indexOf(':') >= 0 ? l.slice(l.indexOf(':') + 1) : l.replace(/^Thi đấu giải\s*/i, '')); return; }
+      if (/^\.{3,}|^…/.test(l) || isFiller(l)) return;
+      if (key) add(key, l); else add('noi_dung', l);
     });
-    return list.map(function (x) { x.noi_dung = x.noi_dung.join('\n'); return x; }).filter(function (x) { return x.tu || x.den || x.muc_tieu || x.noi_dung; });
+    list.forEach(function (x) { delete x._n; ['gd_td'].forEach(function (k) { if (x[k] && /^lịch thi đấu:?$/i.test(x[k])) delete x[k]; }); });
+    return list.filter(function (x) { return Object.keys(x).length; });
   }
   function m28Tables(src, out) {
     src.tables.forEach(function (t) {
@@ -199,6 +228,36 @@
       const sheet = fold(t.sheet || '');
       const put = function (key, list) { if (list.length) out[key] = (out[key] || []).concat(list); };
       const HT = [/ho (va|&) ten|^ho ten/, 'ho_ten'];
+      // vị trí bảng trong Phần II -> chu kỳ, giai đoạn
+      const where = function () { let w = null; (out.__marks || []).forEach(function (mk) { if (mk.i < t.at) w = mk; }); return w || {}; };
+      if (!t.sheet && /ty (le|trong)/.test(head) && /phan loai/.test(head)) {
+        const w = where(), o = { ck: String(w.ck || 1), gd: w.gd || 'Chuẩn bị chung' };
+        const val = function (x) { x = clean(x); return x && !isFiller(x) ? x : ''; };
+        t.rows.slice(nh).forEach(function (row) {
+          const a = fold(row[0]), b = fold(row[2]);
+          const setv = function (k, v) { v = val(v); if (v) o[k] = v; };
+          if (/the luc chung/.test(b)) { setv('tl', row[1]); setv('tlc', row[3]); setv('tlc_h', row[4]); }
+          else if (/chuyen mon/.test(b)) { setv('cm', row[3]); setv('cm_h', row[4]); }
+          else if (/ky thuat/.test(b)) { setv('kct', row[1]); setv('kt', row[3]); setv('kt_h', row[4]); }
+          else if (/chien thuat/.test(b)) { setv('ct', row[3]); setv('ct_h', row[4]); }
+          else if (/tam ly|thi dau kiem tra/.test(a)) { setv('tly', row[1]); setv('tly_h', row[4]); }
+        });
+        if (Object.keys(o).length > 2) put('ds_tt', [o]);
+        return;
+      }
+      if (!t.sheet && /thu 2/.test(head) && /thu (6|7)/.test(head)) {
+        const w = where(), labs = colLabels(t.rows, nh);
+        const col = function (k) { return labs.findIndex(function (x) { return x === 'thu ' + k; }); };
+        const cj = function (x) { return clean(x).split('\n').map(clean).filter(function (q) { return q && !isFiller(q); }).reduce(function (a, q) { if (a.length && /^\(/.test(q)) a[a.length - 1] += ' ' + q; else a.push(q); return a; }, []).join('; '); };
+        const list = [];
+        t.rows.slice(nh).forEach(function (row) {
+          const o = { ck: String(w.ck || 1), gd: w.gd || 'Chuẩn bị chung', buoi: cj(row[0]) };
+          [2, 3, 4, 5, 6, 7].forEach(function (k) { const i = col(k); if (i >= 0 && cj(row[i])) o['t' + k] = cj(row[i]); });
+          if (Object.keys(o).length > 3) list.push(o); else if (o.buoi && list.length) list[list.length - 1].buoi += '; ' + o.buoi;
+        });
+        put('ds_tuan', list);
+        return;
+      }
       if (/thong tin co ban/.test(head) || /thuc trang vdv/.test(sheet)) {
         put('ds_vdv', mapTable(t, [HT, [/thong tin co ban/, '_info'], [/uu diem/, 'uu_diem'], [/khuyet diem/, 'khuyet_diem'], [/bien phap/, 'bien_phap'], [/thanh tich/, 'thanh_tich'], [/du bao/, 'du_bao'], [/tiem nang/, 'tiem_nang'],
           [/don vi/, 'don_vi'], [/nam sinh/, 'nam_sinh'], [/gioi tinh/, 'gioi_tinh'], [/chieu cao/, 'chieu_cao'], [/hang can|noi dung/, 'hang_can'], [/tham nien/, 'tham_nien'], [/hoc van/, 'hoc_van'], [/tien su/, 'tien_su']], {
@@ -232,7 +291,7 @@
       } else if (/danh muc/.test(head) && /don gia|so luong/.test(head) || /thiet bi/.test(sheet)) {
         put('ds_tb', mapTable(t, [[/danh muc/, 'ten'], [/don vi tinh|dvt/, 'dvt'], [/nhan hieu|xuat xu/, 'nhan_hieu'], [/ky ma hieu/, 'ky_ma_hieu'], [/so luong/, 'so_luong'], [/don gia/, 'don_gia']]).list);
       } else if (/chu ky/.test(sheet) && /tu/.test(head)) {
-        put('ds_ck', mapTable(t, [[/^tu/, 'tu'], [/^den/, 'den'], [/so tuan/, 'so_tuan'], [/muc tieu/, 'muc_tieu'], [/thoi ky chuan bi/, 'tk_cb'], [/chuan bi chung/, 'gd_cbc'], [/chuan bi chuyen mon/, 'gd_cbcm'], [/thoi ky thi dau/, 'tk_td'], [/giai doan thi dau/, 'gd_td'], [/chuyen tiep/, 'tk_ct'], [/noi dung/, 'noi_dung']]).list);
+        put('ds_ck', mapTable(t, [[/^tu/, 'tu'], [/^den/, 'den'], [/so tuan/, 'so_tuan'], [/muc tieu.*giai/, 'muc_tieu'], [/^thoi ky chuan bi/, 'tk_cb'], [/^giai doan chuan bi chung/, 'gd_cbc'], [/^giai doan chuan bi chuyen mon/, 'gd_cbcm'], [/^thoi ky thi dau/, 'tk_td'], [/^giai doan thi dau/, 'tg_td'], [/^thi dau giai/, 'gd_td'], [/^thoi ky chuyen tiep/, 'tk_ct'], [/^noi dung khac/, 'noi_dung']]).list);
       }
     });
   }
@@ -255,9 +314,11 @@
     // Excel: nội dung lấy theo nhãn ở trang “Thông tin chung”; Word/PDF: theo các mục của mẫu
     if (src.kv) (t.fields || []).forEach(function (f) { if (f.key && src.kv[f.key] != null) out[f.key] = src.kv[f.key]; });
     const ck = src.method.indexOf('Excel') === 0 ? [] : sectionTexts(src.lines, out);
-    const cks = parseChuKy(ck);
-    if (cks.length) { out.ds_ck = cks; out.khung_mau = cks.every(function (c) { return !c.noi_dung; }); }
+    out.__marks = [];
+    const cks = parseChuKy(ck, out.__marks);
+    if (cks.length) out.ds_ck = cks;
     m28Tables(src, out);
+    delete out.__marks;
     // PDF: danh sách có cột “Họ và tên” (đọc bằng bộ đọc Quyết định)
     // PDF/ảnh: bảng mất cấu trúc khi chuyển PDF -> chỉ lấy các mục văn bản; bảng nên nhập từ Word/Excel
     // Bỏ dòng ví dụ có sẵn trong mẫu (Nguyễn Văn A, B…)
@@ -307,7 +368,7 @@
     const t = A.getTpl(A.st.tplId);
     const cfg = t.fileImport || {};
     const r = await A.dialog('<h3>Tải file lên để tự điền ' + U.esc(t.code) + '</h3>' +
-      '<p class="muted">Chọn file <b>Word (.docx)</b>, <b>Excel (.xlsx)</b> hoặc <b>PDF/ảnh</b> của kế hoạch đã có. Phần mềm đọc ngay trên máy (không gửi ra ngoài), tự nhận các mục (mục đích, nhiệm vụ, mục tiêu, điều kiện…) và các bảng (chuyên gia, BHL, VĐV, đối thủ, chỉ tiêu, lịch thi đấu, tập huấn, chu kỳ, thiết bị).</p>' +
+      '<p class="muted">Chọn file <b>Word (.docx)</b>, <b>Excel (.xlsx)</b> hoặc <b>PDF/ảnh</b> của kế hoạch đã có. Phần mềm đọc ngay trên máy (không gửi ra ngoài), tự nhận các mục (mục đích, nhiệm vụ, mục tiêu, điều kiện…) và các bảng (chuyên gia, BHL, VĐV, đối thủ, chỉ tiêu, lịch thi đấu, tập huấn, chu kỳ, tỷ trọng, kế hoạch tuần, thiết bị).</p>' +
       '<input type="file" id="fi-file" accept=".docx,.xlsx,.pdf,image/*">' +
       '<p class="muted" style="margin-top:8px">Chưa có file? <button type="button" class="btn sm" id="fi-tpl">Tải Excel mẫu (mỗi bảng 1 trang tính)</button> — điền rồi tải lên lại.</p>',
       [{ label: 'Huỷ', value: 'cancel' }, { label: 'Đọc file', value: 'ok', primary: true }],
@@ -352,7 +413,6 @@
       if (Array.isArray(v)) { if (over || !(d[k] || []).length) d[k] = v; else d[k] = (d[k] || []).concat(v); n++; }
       else if (over || !String(d[k] || '').trim()) { d[k] = v; n++; }
     });
-    if (pick.ds_ck && info.khung_mau != null) d.khung_mau = info.khung_mau;
     A.afterImport();
     A.toast('Đã điền ' + n + ' mục từ file. Kiểm tra lại trước khi xuất.');
   }

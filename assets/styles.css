@@ -384,5 +384,7 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .pdet { flex: 1 1 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px 8px; padding: 8px; border: 1px dashed var(--line); border-radius: 8px; background: var(--bg-soft, rgba(0,0,0,.02)); }
 .pdet-f { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--muted); }
 .pdet-f input, .pdet-f textarea { font-size: 14px; width: 100%; }
+.pdet-sec { grid-column: 1 / -1; font-weight: 600; font-size: 13px; color: var(--ink, inherit); margin-top: 6px; border-bottom: 1px solid var(--line); padding-bottom: 2px; }
+.pdet-long { grid-column: 1 / -1; }
 
 .pcap { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; color: var(--muted); }

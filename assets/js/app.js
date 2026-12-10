@@ -578,11 +578,12 @@
             const det = document.createElement('div');
             det.className = 'pdet';
             hidRow.forEach(function (c) {
-              const w = document.createElement('label'); w.className = 'pdet-f';
+              if (c.sec) { const h = document.createElement('div'); h.className = 'pdet-sec'; h.textContent = c.sec; det.appendChild(h); }
+              const w = document.createElement('label'); w.className = 'pdet-f' + (c.long ? ' pdet-long' : '');
               const lb = document.createElement('span'); lb.textContent = c.label;
-              const long = /ưu điểm|khuyết|biện pháp|khắc phục|thành tích|trình độ|tiền sử|bệnh|dự báo|mục tiêu|nội dung|lý do/i.test(c.label);
+              const long = c.long || /ưu điểm|khuyết|biện pháp|khắc phục|thành tích|trình độ|tiền sử|bệnh|dự báo|mục tiêu|nội dung|lý do/i.test(c.label);
               const el = document.createElement(long ? 'textarea' : 'input');
-              if (long) el.rows = 2; else el.type = 'text';
+              if (long) el.rows = c.long ? 3 : 2; else el.type = 'text';
               el.value = row[c.key] || ''; el.placeholder = c.note || c.label;
               el.addEventListener('input', function () { row[c.key] = el.value; onChange(f.key, list); });
               w.appendChild(lb); w.appendChild(el); det.appendChild(w);
