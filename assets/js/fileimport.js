@@ -263,7 +263,7 @@
     // Bỏ dòng ví dụ có sẵn trong mẫu (Nguyễn Văn A, B…)
     Object.keys(out).forEach(function (k) {
       if (!Array.isArray(out[k])) return;
-      out[k] = out[k].filter(function (o) { return !/^Nguyễn Văn [A-E]$/.test(o.ho_ten || o.vdv || ''); });
+      out[k] = out[k].filter(function (o) { return !(/^Nguyễn Văn [A-E]$/.test(o.ho_ten || o.vdv || '') && Object.keys(o).filter(function (q) { return !/^(ho_ten|vdv|gioi_tinh)$/.test(q); }).length === 0); });
       if (!out[k].length) delete out[k];
     });
     return out;
