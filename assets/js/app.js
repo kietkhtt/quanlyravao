@@ -159,7 +159,7 @@
       team: DATA.doiTuyen.concat(extrasOf('doituyen')),
       so: so.concat(DATA.trungTamTDTT, DATA.theThaoNganh, DATA.lienDoan, extrasOf('so'), extrasOf('trungtam'), extrasOf('nganh'), extrasOf('liendoan'), extrasOf('khac')),
       unit: DATA.tinhThanh.map(function (t) { return shortProvince(t.ten); }).concat(DATA.theThaoNganh, DATA.trungTamTDTT, extrasOf('trungtam'), extrasOf('nganh'), extrasOf('khac')),
-      soan: U.store.get('soanNames', []),
+      soan: U.store.get('soanNames', []).filter(function (x) { return !soanError(x); }),
       phong: [st.settings.phongQLHL, st.settings.phongHCTH, st.settings.phongNN, st.settings.phongCTTB],
       ban: String(st.settings.bans || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean),
       'roster-vdv': HLV ? HLV.roster().filter(function (r) { return !HLV.isCoachRole(r.chuc_danh); }).map(function (r) { return String(r.ho_ten).trim(); }) : []
@@ -789,9 +789,30 @@
   }
 
   /* ================= KIỂM TRA ================= */
+  // Họ tên người soạn phải là họ tên tiếng Việt thật (chặn kiểu "âsassaaaaass adasd")
+  const SYL = /^(ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(ch|ng|nh|[cmnpt])?$/;
+  function soanError(name) {
+    const n = String(name || '').trim().replace(/\s+/g, ' ');
+    if (!n) return '';
+    if (/[^A-Za-zÀ-ỹĐđ ]/.test(n)) return 'Họ tên người soạn chỉ gồm chữ cái, không có số hoặc ký hiệu.';
+    const w = n.split(' ');
+    if (w.length < 2 || w.length > 7) return 'Nhập đầy đủ họ và tên người soạn (VD: Phạm Ngọc Thắng).';
+    const bad = w.filter(function (x) {
+      const f = U.fold(x).replace(/đ/g, 'd');
+      return /(.)\1\1/.test(f) || !SYL.test(f);
+    });
+    if (bad.length) return 'Họ tên người soạn không hợp lệ (“' + bad.join(' ') + '”). Nhập đúng họ tên tiếng Việt có dấu, VD: Phạm Ngọc Thắng.';
+    return '';
+  }
+  // Viết hoa chữ đầu mỗi tiếng: "pham ngoc thang" -> "Pham Ngoc Thang"
+  function soanName(name) {
+    return String(name || '').trim().replace(/\s+/g, ' ').split(' ').map(function (x) { return x.charAt(0).toLocaleUpperCase('vi') + x.slice(1).toLocaleLowerCase('vi'); }).join(' ');
+  }
   function computeChecks() {
     const t = tpl(), d = data();
     const out = [];
+    const se = soanError(d.nguoi_soan);
+    if (se) { const fs = (t.fields || []).find(function (x) { return x.key === 'nguoi_soan'; }); out.push({ level: 'error', msg: se, missing: fs ? [fs] : [] }); }
     const miss = missingFields(t, d);
     if (miss.length) out.push({ level: 'warn', msg: 'Còn ' + miss.length + ' mục chưa nhập: ' + miss.map(function (f) { return f.label; }).join(', ') + '. Chỗ thiếu được tô vàng trên văn bản.', missing: miss });
     // Văn bản Trung tâm gửi đi: bắt buộc có người soạn (không có thì không cho xuất, in)
@@ -933,7 +954,7 @@
       U.download(blob, name);
       addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, soan: (d.nguoi_soan || '').trim(), action: 'Word', data: U.clone(data()) });
       rememberSoan(d.nguoi_soan);
-      logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, d), a: 'word', f: name });
+      logStat({ m: t.code, ti: t.title, s: soanName(d.nguoi_soan), d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, d), a: 'word', f: name });
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
@@ -945,7 +966,7 @@
   }
 
   function rememberSoan(n) {
-    n = String(n || '').trim(); if (!n) return;
+    n = soanName(n); if (!n || soanError(n)) return;
     const names = U.store.get('soanNames', []).filter(function (x) { return x !== n; });
     names.unshift(n); U.store.set('soanNames', names.slice(0, 20)); renderDatalists();
   }
@@ -1032,9 +1053,9 @@
     const recs = sharedHist.recs || [];
     const adm = !!st.adminPw;
     box.innerHTML = (pending ? '<p class="muted">Còn ' + pending + ' lượt trên máy này chưa gửi được lên máy chủ (sẽ tự gửi khi có mạng).</p>' : '') +
-      (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Nội dung soạn</th><th>Biểu mẫu</th><th>Hình thức</th>' + (adm ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th>' + (adm ? '<th>Nội dung soạn</th>' : '') + '<th>Biểu mẫu</th><th>Hình thức</th>' + (adm ? '<th></th>' : '') + '</tr></thead><tbody>' +
         recs.map(function (r, i) {
-          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td><td>' + U.esc(r.nd || r.f || '—') + '</td><td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td>' +
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td>' + (adm ? '<td>' + U.esc(r.nd || r.f || '—') + '</td>' : '') + '<td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td>' +
             (adm ? '<td class="acts">' + (r.id ? '<button class="btn sm danger" data-sdel="' + i + '">Xoá</button>' : '') + '</td>' : '') + '</tr>';
         }).join('') + '</tbody></table></div>' + (sharedHist.total > recs.length ? '<p class="muted">Hiện ' + recs.length + '/' + sharedHist.total + ' lượt gần nhất. Xem đầy đủ ở “Thống kê (quản trị)”.</p>' : '')
         : '<div class="empty">Chưa có văn bản nào được xuất.</div>');
@@ -1142,7 +1163,7 @@
     const d = data();
     addHistory({ tplId: t.id, code: t.code, title: t.title, file: '(In / PDF) ' + t.title, soan: (d.nguoi_soan || '').trim(), action: 'In', data: U.clone(d) });
     rememberSoan(d.nguoi_soan);
-    logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, filled(t, d)), a: 'in', f: safeName(t.code + ' - ' + (t.fileName ? t.fileName(filled(t, d)) : t.title)) });
+    logStat({ m: t.code, ti: t.title, s: soanName(d.nguoi_soan), d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, filled(t, d)), a: 'in', f: safeName(t.code + ' - ' + (t.fileName ? t.fileName(filled(t, d)) : t.title)) });
     setTimeout(function () { window.print(); }, 50);
   }
 
@@ -1743,11 +1764,11 @@
       statsTable('Theo người soạn', statsGroup(list, 's'), 'Người soạn') +
       '</div>' +
       '<section class="st-card"><h3>Chi tiết</h3><div class="tbl-wrap st-detail"><table class="list"><thead><tr>' + (adm ? '<th><input type="checkbox" id="st-all" aria-label="Chọn tất cả"></th>' : '') +
-      '<th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Nội dung soạn</th><th>Biểu mẫu</th><th>Đội / đơn vị</th><th>Hình thức</th></tr></thead><tbody>' +
+      '<th>STT</th><th>Thời gian</th><th>Người soạn</th>' + (adm ? '<th>Nội dung soạn</th>' : '') + '<th>Biểu mẫu</th><th>Đội / đơn vị</th><th>Hình thức</th></tr></thead><tbody>' +
       (list.length ? list.slice(0, 1000).map(function (r, i) {
         return '<tr>' + (adm ? '<td><input type="checkbox" data-sid="' + U.esc(r.id) + '"' + (statsSt.sel.has(r.id) ? ' checked' : '') + '></td>' : '') +
-          '<td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td><td>' + U.esc(r.nd || r.f || '') + '</td><td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc(r.d || '') + '</td><td>' + U.esc((ACT_NAME[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td></tr>';
-      }).join('') : '<tr><td colspan="' + (adm ? 8 : 7) + '" class="muted">Chưa có văn bản nào' + (statsSt.month ? ' trong tháng này' : '') + '.</td></tr>') +
+          '<td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td>' + (adm ? '<td>' + U.esc(r.nd || r.f || '') + '</td>' : '') + '<td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc(r.d || '') + '</td><td>' + U.esc((ACT_NAME[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td></tr>';
+      }).join('') : '<tr><td colspan="' + (adm ? 8 : 6) + '" class="muted">Chưa có văn bản nào' + (statsSt.month ? ' trong tháng này' : '') + '.</td></tr>') +
       '</tbody></table></div></section>';
   }
   async function statsAction(k) {

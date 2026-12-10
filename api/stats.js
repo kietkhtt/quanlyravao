@@ -92,7 +92,7 @@ module.exports = async function handler(req, res) {
 
     if (body.action === 'recent') {
       const all = await listAll();
-      return send(res, 200, { ok: true, total: all.length, recs: all.slice(0, 300).map(function (r) { const x = Object.assign({}, r); delete x.id; return x; }) });
+      return send(res, 200, { ok: true, total: all.length, recs: all.slice(0, 300).map(function (r) { const x = Object.assign({}, r); delete x.id; delete x.nd; delete x.f; return x; }) }); // nội dung soạn, tên file (có tên VĐV): chỉ quản trị viên xem
     }
 
     // Các thao tác còn lại cần quyền quản trị
