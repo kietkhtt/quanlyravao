@@ -924,7 +924,7 @@
       U.download(blob, name);
       addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, soan: (d.nguoi_soan || '').trim(), action: 'Word', data: U.clone(data()) });
       rememberSoan(d.nguoi_soan);
-      logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'word', f: name });
+      logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, d), a: 'word', f: name });
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
@@ -942,6 +942,38 @@
   }
   /* ----- Thống kê văn bản (gửi về máy chủ; mất mạng thì xếp hàng gửi sau) ----- */
   const STATS_API = '/api/stats';
+  // Nội dung soạn (ghi vào thống kê), VD: "Đơn xin nghỉ phép cho VĐV Nguyễn Văn A, đội tuyển trẻ Judo"
+  function noiDung(t, d) {
+    const cut = function (x) { return String(x || '').replace(/\s+/g, ' ').trim(); };
+    let base = cut(d.trich_yeu) ? cut(d.trich_yeu).replace(/^(V\/v|Về việc)\s*/i, 'V/v ') : cut(t.title).replace(/\s*\([^)]*\)\s*$/, '');
+    // người được nói tới: ô "Họ và tên" hoặc danh sách đầu tiên có tên
+    let names = [], role = '';
+    const fh = (t.fields || []).find(function (f) { return f.key === 'ho_ten' && f.type !== 'people'; });
+    if (fh && cut(d.ho_ten)) {
+      names = cut(d.ho_ten).split(/\s*,\s*/).filter(Boolean);
+      role = /VĐV|vận động viên/i.test(fh.label) ? 'VĐV ' : /HLV|huấn luyện viên/i.test(fh.label) ? 'HLV ' : '';
+    } else {
+      (t.fields || []).some(function (f) {
+        if (f.type !== 'people' || !Array.isArray(d[f.key])) return false;
+        const a = d[f.key].map(function (r) { return cut(r.ho_ten || r.vdv || r.ten_vdv); }).filter(Boolean);
+        if (a.length) { names = a; role = /VĐV|vận động viên/i.test(f.label) ? 'VĐV ' : /HLV|huấn luyện viên/i.test(f.label) ? 'HLV ' : ''; }
+        return a.length > 0;
+      });
+    }
+    if (/^(Kế hoạch|Báo cáo)/i.test(base)) names = []; // kế hoạch, báo cáo: chỉ ghi đội
+    let who = '';
+    if (names.length) who = role + names.slice(0, 2).join(', ') + (names.length > 2 ? ' và ' + (names.length - 2) + ' người khác' : '');
+    const tre = d.cap ? /trẻ/i.test(d.cap) : /đội tuyển trẻ/i.test(String(t.title || '').replace(/\([^)]*\)/g, ''));
+    if (who && role) base = base.replace(/\s+(HLV|VĐV)(,?\s*(HLV|VĐV))?$/, ''); // "Đơn xin nghỉ phép VĐV" + "cho VĐV …"
+    if (/^Hợp đồng/i.test(base)) base = base.replace(/\s+(HLV|VĐV).*$/, '');
+    let doi = cut(d.doi_tuyen);
+    if (doi && !/^đội/i.test(doi)) doi = (tre && !/trẻ/i.test(doi) ? 'đội tuyển trẻ ' : 'đội tuyển ') + doi;
+    else if (doi) doi = doi.charAt(0).toLowerCase() + doi.slice(1);
+    if (!doi && cut(d.don_vi)) doi = cut(d.don_vi);
+    const single = !!(fh && cut(d.ho_ten));
+    const out = base + (who ? (/^Hợp đồng/i.test(base) ? ' với ' : single ? ' cho ' : ', gồm: ') + who : '') + (doi && base.toLowerCase().indexOf(doi.toLowerCase()) < 0 ? (who && !single ? '; ' : ', ') + doi : '');
+    return out.length > 150 ? out.slice(0, 149) + '…' : out;
+  }
   function logStat(rec) {
     if (!apiAvailable()) return;
     const q = U.store.get('statsQueue', []);
@@ -963,6 +995,7 @@
     flushing = false;
   }
   window.QLHL_LOGSTAT = logStat;
+  window.QLHL_NOIDUNG = noiDung;
   function fmtVN(t) { const d = new Date(t); if (isNaN(d)) return String(t || ''); const z = function (n) { return (n < 10 ? '0' : '') + n; }; return z(d.getDate()) + '/' + z(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); }
 
   // Lịch sử chung: mọi lượt xuất Word / in của tất cả người dùng (đọc từ máy chủ)
@@ -990,9 +1023,9 @@
     const recs = sharedHist.recs || [];
     const adm = !!st.adminPw;
     box.innerHTML = (pending ? '<p class="muted">Còn ' + pending + ' lượt trên máy này chưa gửi được lên máy chủ (sẽ tự gửi khi có mạng).</p>' : '') +
-      (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Biểu mẫu</th><th>Tên file</th><th>Hình thức</th>' + (adm ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Nội dung soạn</th><th>Biểu mẫu</th><th>Hình thức</th>' + (adm ? '<th></th>' : '') + '</tr></thead><tbody>' +
         recs.map(function (r, i) {
-          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td><td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc(r.f || '—') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td>' +
+          return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td><td>' + U.esc(r.nd || r.f || '—') + '</td><td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td>' +
             (adm ? '<td class="acts">' + (r.id ? '<button class="btn sm danger" data-sdel="' + i + '">Xoá</button>' : '') + '</td>' : '') + '</tr>';
         }).join('') + '</tbody></table></div>' + (sharedHist.total > recs.length ? '<p class="muted">Hiện ' + recs.length + '/' + sharedHist.total + ' lượt gần nhất. Xem đầy đủ ở “Thống kê (quản trị)”.</p>' : '')
         : '<div class="empty">Chưa có văn bản nào được xuất.</div>');
@@ -1032,9 +1065,9 @@
         box.innerHTML = '<p class="muted">Tổng: <b>' + total + '</b> văn bản (' + list.length + ' lượt).</p>' +
           sumTable('Theo người soạn', group(list, 's'), 'Người soạn') +
           sumTable('Theo biểu mẫu', group(list.map(function (r) { return Object.assign({}, r, { mt: (r.m || '') + ' – ' + (r.ti || '') }); }), 'mt'), 'Biểu mẫu') +
-          '<h4 style="margin:10px 0 4px">Chi tiết</h4><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table class="list"><thead><tr><th><input type="checkbox" id="st-all" aria-label="Chọn tất cả"></th><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Biểu mẫu</th><th>Đội / đơn vị</th><th>Hình thức</th></tr></thead><tbody>' +
+          '<h4 style="margin:10px 0 4px">Chi tiết</h4><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table class="list"><thead><tr><th><input type="checkbox" id="st-all" aria-label="Chọn tất cả"></th><th>STT</th><th>Thời gian</th><th>Người soạn</th><th>Nội dung soạn</th><th>Biểu mẫu</th><th>Đội / đơn vị</th><th>Hình thức</th></tr></thead><tbody>' +
           list.slice(0, 1000).map(function (r, i) {
-            return '<tr><td><input type="checkbox" data-sid="' + U.esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtT(r.t)) + '</td><td>' + U.esc(r.s) + '</td><td><span class="badge">' + U.esc(r.m) + '</span> ' + U.esc(r.ti) + '</td><td>' + U.esc(r.d || '') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td></tr>';
+            return '<tr><td><input type="checkbox" data-sid="' + U.esc(r.id) + '"' + (sel.has(r.id) ? ' checked' : '') + '></td><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtT(r.t)) + '</td><td>' + U.esc(r.s) + '</td><td>' + U.esc(r.nd || r.f || '') + '</td><td><span class="badge">' + U.esc(r.m) + '</span> ' + U.esc(r.ti) + '</td><td>' + U.esc(r.d || '') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td></tr>';
           }).join('') + '</tbody></table></div>';
       }
       const res = await dialog('<h3>Thống kê văn bản đã soạn</h3>' +
@@ -1053,11 +1086,11 @@
         });
       if (res === 'xlsx') {
         const list = view();
-        const rows = [['STT', 'Thời gian', 'Người soạn', 'Mã mẫu', 'Biểu mẫu', 'Đội / đơn vị', 'Tên file', 'Hình thức', 'Số văn bản']].concat(list.map(function (r, i) {
-          return [String(i + 1), fmtT(r.t), r.s || '', r.m || '', r.ti || '', r.d || '', r.f || '', ACT[r.a] || r.a || '', String(r.n || 1)];
+        const rows = [['STT', 'Thời gian', 'Người soạn', 'Nội dung soạn', 'Mã mẫu', 'Biểu mẫu', 'Đội / đơn vị', 'Tên file', 'Hình thức', 'Số văn bản']].concat(list.map(function (r, i) {
+          return [String(i + 1), fmtT(r.t), r.s || '', r.nd || '', r.m || '', r.ti || '', r.d || '', r.f || '', ACT[r.a] || r.a || '', String(r.n || 1)];
         }));
         const byS = [['STT', 'Người soạn', 'Số văn bản']].concat(group(list, 's').map(function (r, i) { return [String(i + 1), r[0], String(r[1])]; }));
-        U.download(window.XLSX_LITE.write([{ name: 'Chi tiet', rows: rows, widths: [6, 20, 24, 10, 40, 20, 50, 14, 12], header: true, freeze: true }, { name: 'Theo nguoi soan', rows: byS, widths: [6, 30, 14], header: true }]),
+        U.download(window.XLSX_LITE.write([{ name: 'Chi tiet', rows: rows, widths: [6, 20, 24, 60, 10, 40, 20, 50, 14, 12], header: true, freeze: true }, { name: 'Theo nguoi soan', rows: byS, widths: [6, 30, 14], header: true }]),
           'Thong ke van ban' + (month ? ' ' + month : '') + '.xlsx');
         continue;
       }
@@ -1099,7 +1132,7 @@
     const d = data();
     addHistory({ tplId: t.id, code: t.code, title: t.title, file: '(In / PDF) ' + t.title, soan: (d.nguoi_soan || '').trim(), action: 'In', data: U.clone(d) });
     rememberSoan(d.nguoi_soan);
-    logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', a: 'in', f: safeName(t.code + ' - ' + (t.fileName ? t.fileName(filled(t, d)) : t.title)) });
+    logStat({ m: t.code, ti: t.title, s: d.nguoi_soan, d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, filled(t, d)), a: 'in', f: safeName(t.code + ' - ' + (t.fileName ? t.fileName(filled(t, d)) : t.title)) });
     setTimeout(function () { window.print(); }, 50);
   }
 

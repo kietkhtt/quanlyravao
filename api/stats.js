@@ -54,6 +54,7 @@ function cleanRec(r) {
     ti: clip(r.ti, 40),        // tên biểu mẫu (rút gọn)
     s: clip(r.s, 40),          // người soạn
     d: clip(r.d, 40),          // đội / đơn vị
+    nd: clip(r.nd, 150),       // nội dung soạn (VD: Đơn xin nghỉ phép cho VĐV …, đội tuyển …)
     f: clip(r.f, 100),         // tên file đã xuất
     a: clip(r.a, 10),          // word | in | loat
     n: Math.max(1, Math.min(500, parseInt(r.n, 10) || 1))
@@ -81,6 +82,8 @@ module.exports = async function handler(req, res) {
       const recs = (Array.isArray(body.recs) ? body.recs : [body.rec]).slice(0, 20).map(cleanRec).filter(function (r) { return r.s && r.m; });
       for (const r of recs) {
         const month = /^\d{4}-\d{2}/.test(r.t) ? r.t.slice(0, 7) : new Date().toISOString().slice(0, 7);
+        // tên tệp có giới hạn độ dài: rút gọn tên file / nội dung nếu quá dài
+        for (let k = 0; k < 40 && b64u(JSON.stringify(r)).length > 780; k++) { if (r.f.length > 30) r.f = r.f.slice(0, -10); else if (r.nd.length > 20) r.nd = r.nd.slice(0, -10); else { r.f = ''; r.nd = r.nd.slice(0, 20); } }
         await put(PREFIX + month + '/' + Date.now().toString(36) + '_' + b64u(JSON.stringify(r)) + '.r.txt', '1',
           { access: 'public', addRandomSuffix: true, contentType: 'text/plain' });
       }
