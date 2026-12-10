@@ -1,0 +1,83 @@
+/* ===================== Bản dành cho các đội thể thao quốc gia =====================
+   Màu xanh sân cỏ + cam năng động; chữ và nút lớn hơn để dùng tốt trên điện thoại. */
+:root {
+  --bg: #f2f5f3;
+  --line: #dbe4df;
+  --line-strong: #c3d1c9;
+  --brand: #0e4d3c;
+  --brand-2: #127a5a;
+  --brand-soft: #e3f3ec;
+  --accent: #f28c28;
+  --accent-soft: #fff1e3;
+  --info-soft: #eaf5ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --brand: #7fd8b2; --brand-2: #5cc99c; --brand-soft: #16302a; --accent: #ffad5c; --accent-soft: #33240f; --info-soft: #14261f; }
+}
+:root[data-theme="dark"] { --brand: #7fd8b2; --brand-2: #5cc99c; --brand-soft: #16302a; --accent: #ffad5c; --accent-soft: #33240f; --info-soft: #14261f; }
+/* Nền nút chính sáng ở chế độ tối: chữ tối để đủ tương phản */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .hlv .btn.primary, :root:not([data-theme="light"]) .hlv .btn.primary:hover,
+  :root:not([data-theme="light"]) .hlv .mobile-switch button.on { color: #062a1f; }
+}
+:root[data-theme="dark"] .hlv .btn.primary, :root[data-theme="dark"] .hlv .btn.primary:hover,
+:root[data-theme="dark"] .hlv .mobile-switch button.on { color: #062a1f; }
+
+body.hlv { font-size: 15px; }
+.hlv .topbar { background: linear-gradient(100deg, #0b3f31 0%, #0e4d3c 55%, #146b52 100%); }
+.hlv .logo { color: #ffb15e; }
+.hlv .brand-sub { color: #bfe3d3; }
+.hlv .hotline { color: #ffb15e; }
+.hlv .tabs button { color: #cfe9de; }
+.hlv .tabs button[aria-selected="true"] { border-bottom-color: var(--accent); }
+.hlv .btn { min-height: 42px; }
+.hlv .btn.sm { min-height: 34px; }
+.hlv .btn:focus-visible, .hlv .tabs button:focus-visible, .hlv input:focus-visible, .hlv select:focus-visible, .hlv textarea:focus-visible { outline-color: rgba(18, 122, 90, .35); }
+.hlv input[type=text], .hlv input[type=date], .hlv input[type=search], .hlv select, .hlv textarea { min-height: 42px; font-size: 15px; }
+
+/* ---------- Thanh quay lại danh mục (màn hình soạn thảo) ---------- */
+.back-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; min-width: 0; }
+.back-bar .btn { flex: none; }
+.back-bar #back-title { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- Thống kê ---------- */
+.adm-on { align-self: center; font-size: 13px; font-weight: 700; color: var(--brand-2); background: var(--brand-soft); padding: 4px 10px; border-radius: 999px; }
+.st-filter { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.st-filter .lbl { margin: 0; }
+.st-filter select { width: auto; min-width: 180px; }
+.st-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.kpi { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 16px; box-shadow: var(--shadow); display: grid; }
+.kpi b { font-size: 26px; line-height: 1.1; color: var(--brand-2); font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--muted); font-size: 13px; }
+.st-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.st-card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
+.st-card h3 { margin: 0 0 8px; font-size: 15px; color: var(--brand-2); }
+.st-card .tbl-wrap { max-height: 320px; overflow: auto; }
+.st-card td.n, .st-card th.n { text-align: right; font-variant-numeric: tabular-nums; }
+.st-detail { max-height: 520px !important; }
+
+/* ---------- Điện thoại ---------- */
+@media (max-width: 760px) {
+  .hlv .actions { padding: 8px 12px; gap: 6px; }
+  .hlv .actions .mode { font-size: 12px; }
+  .hlv .action-row { grid-template-columns: 1.5fr 1fr; gap: 6px; }
+  .hlv .action-row .primary { grid-column: auto; }
+  .hlv .action-row .btn { padding: 6px 8px; font-size: 13.5px; }
+  .hlv .action-row .btn svg { display: none; }
+  .help-btn span { display: none; }
+  .hlv .brand { gap: 8px; }
+  .hlv .logo { width: 32px; height: 32px; }
+  .hlv .brand > div:nth-child(2) { min-width: 0; flex: 1; }
+  .hlv .brand-title { font-size: 14px; line-height: 1.3; letter-spacing: 0; }
+  .hlv .brand-title span { display: block; white-space: nowrap; }
+  .hlv .brand-sub { display: block; font-size: 11.5px; }
+  .hlv .hotline { font-size: 12px; }
+  .hlv .tabs button { padding: 10px 12px; }
+  .back-bar #back-title { display: none; }
+  .st-kpis { gap: 8px; }
+  .kpi { padding: 10px; }
+  .kpi b { font-size: 22px; }
+}
+
+/* Hướng dẫn ngắn dưới tiêu đề từng bước (VD M28) */
+.fgroup-help { grid-column: 1 / -1; margin: -2px 0 4px; padding: 8px 10px; background: #f3f7fc; border-left: 3px solid var(--brand-2, #1d4f91); border-radius: 4px; font-size: 13px; line-height: 1.45; color: #2b3a4d; }

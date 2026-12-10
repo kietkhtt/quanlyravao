@@ -135,3 +135,10 @@ Nút **“Đọc từ công văn đề nghị (PDF/ảnh)”**: tự lấy đơn
 | 4 | Bản in / PDF: nét 0,75 pt, màu đen, in được cả khi tắt “in nền/đồ hoạ”. |
 | 5 | Trước khi tải file Word và trước khi mở hộp thoại in, phần mềm đếm và đối chiếu số đường kẻ; thiếu 1 đường là **chặn**, báo lỗi, không xuất. |
 | 6 | Trước mỗi lần cập nhật phần mềm chạy `node tests/duong-ke.test.js` (cần Node.js + Playwright): kiểm tra toàn bộ biểu mẫu, bản chính thức và bản hướng dẫn; có lỗi thì không cập nhật. |
+
+## Bản "Hỗ trợ HLV soạn thảo văn bản" (dùng chung mã nguồn)
+
+- Trang `hlv.html` + `assets/hlv.css` + `assets/js/hlv.js`; mọi phần còn lại (biểu mẫu, xuất Word/PDF, đọc file, thống kê) dùng chung với bản chính. Sửa một lần, cả hai bản cùng được cập nhật.
+- `vercel.json`: khi mở bằng tên miền `ho-tro-hlv-soan-thao…vercel.app`, trang gốc `/` hiển thị `hlv.html`.
+- Dữ liệu trên máy của bản HLV lưu riêng (`hlv.v1.`, IndexedDB `hlv-docs`), không lẫn với bản chính.
+- Dự án Vercel `ho-tro-hlv-soan-thao` cần nối với kho GitHub này (nhánh `main`) để tự cập nhật; giữ nguyên Blob store và `ADMIN_PASSWORD` riêng của dự án đó.

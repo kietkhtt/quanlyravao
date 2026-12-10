@@ -102,7 +102,7 @@
   U.clone = function (o) { return JSON.parse(JSON.stringify(o == null ? null : o)); };
 
   /* ---------- Lưu trữ (localStorage an toàn) ---------- */
-  const NS = 'qlhl.v2.';
+  const NS = window.QLHL_NS || 'qlhl.v2.'; // bản HLV dùng kho riêng (hlv.v1.)
   U.store = {
     get(key, fallback) {
       try {
@@ -129,7 +129,7 @@
     if (dbPromise) return dbPromise;
     dbPromise = new Promise(function (resolve, reject) {
       if (!window.indexedDB) { reject(new Error('Trình duyệt không hỗ trợ IndexedDB')); return; }
-      const req = indexedDB.open('qlhl-docs', 1);
+      const req = indexedDB.open(window.QLHL_DB || 'qlhl-docs', 1);
       req.onupgradeneeded = function () { req.result.createObjectStore('files'); };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };

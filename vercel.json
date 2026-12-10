@@ -1,0 +1,9 @@
+{
+  "rewrites": [
+    {
+      "source": "/",
+      "has": [{ "type": "host", "value": "ho-tro-hlv-soan-thao(-[a-z0-9-]+)?\\.vercel\\.app" }],
+      "destination": "/hlv.html"
+    }
+  ]
+}

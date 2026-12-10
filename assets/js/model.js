@@ -829,6 +829,18 @@
     return '';
   };
 
+  // R6 (bản HLV). Bảng, ô có khung: mọi ô đủ 4 cạnh nét liền đen 0,75 pt; nét nào thiếu/mảnh hơn thì vẽ lại trước khi in
+  M.enforceLines = function (root) {
+    if (!root || !window.getComputedStyle) return 0;
+    let fixed = 0;
+    root.querySelectorAll('.d-table th, .d-table td, .d-grid td.gbox, .d-code').forEach(function (el) {
+      const cs = getComputedStyle(el);
+      ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) {
+        if (cs['border' + s + 'Style'] !== 'solid' || parseFloat(cs['border' + s + 'Width']) < 0.5) { el.style['border' + s] = '0.75pt solid #000'; fixed++; }
+      });
+    });
+    return fixed;
+  };
   /* Thay đoạn giữ chỗ bằng shape đường thẳng (DrawingML, kèm VML dự phòng cho Word đời cũ) */
   const LINE_MARK_A = '\u27E6LINE:', LINE_MARK_B = '\u27E7';
   function lineShapeXML(widthTw, id) {
