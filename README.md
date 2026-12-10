@@ -139,6 +139,6 @@ Nút **“Đọc từ công văn đề nghị (PDF/ảnh)”**: tự lấy đơn
 ## Bản "Hỗ trợ HLV soạn thảo văn bản" (dùng chung mã nguồn)
 
 - Trang `hlv.html` + `assets/hlv.css` + `assets/js/hlv.js`; mọi phần còn lại (biểu mẫu, xuất Word/PDF, đọc file, thống kê) dùng chung với bản chính. Sửa một lần, cả hai bản cùng được cập nhật.
-- `vercel.json`: khi mở bằng tên miền `ho-tro-hlv-soan-thao…vercel.app`, trang gốc `/` hiển thị `hlv.html`.
+- `vercel.json`: khi mở bằng tên miền `ho-tro-hlv-soan-thao…vercel.app`, trang gốc `/` tự chuyển sang `/hlv.html`.
 - Dữ liệu trên máy của bản HLV lưu riêng (`hlv.v1.`, IndexedDB `hlv-docs`), không lẫn với bản chính.
 - Dự án Vercel `ho-tro-hlv-soan-thao` cần nối với kho GitHub này (nhánh `main`) để tự cập nhật; giữ nguyên Blob store và `ADMIN_PASSWORD` riêng của dự án đó.

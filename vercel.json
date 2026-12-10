@@ -1,9 +1,16 @@
 {
-  "rewrites": [
+  "redirects": [
     {
       "source": "/",
       "has": [{ "type": "host", "value": "ho-tro-hlv-soan-thao(-[a-z0-9-]+)?\\.vercel\\.app" }],
-      "destination": "/hlv.html"
+      "destination": "/hlv.html",
+      "permanent": false
+    },
+    {
+      "source": "/index.html",
+      "has": [{ "type": "host", "value": "ho-tro-hlv-soan-thao(-[a-z0-9-]+)?\\.vercel\\.app" }],
+      "destination": "/hlv.html",
+      "permanent": false
     }
   ]
 }
