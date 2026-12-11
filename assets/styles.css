@@ -414,3 +414,8 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 :root[data-theme="dark"] .kh-banner.ok { background: #12301f; color: #a9e3bf; }
 :root[data-theme="dark"] .kh-banner.bad { background: #3a1512; color: #f5b7b1; }
 :root[data-theme="dark"] .kh-banner.warn { background: #3a2a0c; color: #f8d58c; }
+
+/* Nút Kiểm tra thể thức KHHL: nền đỏ, chữ vàng (cả bản Phòng và HLV) */
+#btn-khhl, #btn-khhl-forms { background: #c8102e; border-color: #c8102e; color: #ffde00; font-weight: 700; }
+#btn-khhl:hover, #btn-khhl-forms:hover { background: #a50d26; border-color: #a50d26; color: #ffe94d; }
+#btn-khhl:focus-visible, #btn-khhl-forms:focus-visible { outline: 2px solid #ffde00; outline-offset: 2px; }
