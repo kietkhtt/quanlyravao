@@ -28,6 +28,9 @@
     return { text: v.indexOf('/') >= 0 ? v : v + suffix, field: true };
   }
   function placeDate(d, S, key) { return [S.diaDanh + ', ', FD(d[key || 'ngay_vb'])]; }
+  // Văn bản đi của Trung tâm (công văn, tờ trình Trung tâm): không ghi ngày, tháng — Văn thư điền khi phát hành
+  function NVT() { return ['ngày ', { text: '…', miss: true }, ' tháng ', { text: '…', miss: true }, ' năm ' + new Date().getFullYear()]; }
+  function placeDateVT(S) { return [S.diaDanh + ', '].concat(NVT()); }
 
   // Văn bản của Trung tâm: Cục (chủ quản) + Trung tâm (in đậm)
   function orgCenter(S) {
@@ -128,6 +131,8 @@
   /* ---------- Trường dùng lại ---------- */
   const fSo = { key: 'so_vb', label: 'Số văn bản', type: 'text', placeholder: 'Để trống — Văn thư cấp số', help: 'Chỉ nhập khi đã được Văn thư cấp số.' };
   const fNgay = (label) => ({ key: 'ngay_vb', label: label || 'Ngày ký văn bản', type: 'date', required: true, defaultToday: true });
+  // Văn bản đi của Trung tâm: không nhập ngày — Văn thư điền số và ngày khi phát hành
+  const fSoVT = { key: 'so_vb', label: 'Số văn bản', type: 'text', placeholder: 'Để trống — Văn thư cấp số', help: 'Văn bản đi của Trung tâm: để trống số và ngày, tháng — Văn thư điền khi phát hành.' };
   const fTeam = { key: 'doi_tuyen', label: 'Đội tuyển', type: 'team', required: true, placeholder: 'Chọn hoặc nhập tên đội' };
   const fQd = [
     { key: 'so_qd', label: 'Số Quyết định tập huấn', type: 'docno', suffix: '/QĐ-TDTTVN', required: true, placeholder: 'VD: 125', half: true },
@@ -260,7 +265,7 @@
       { key: 'den_ngay', label: 'Đến ngày', type: 'date', required: true, half: true },
       { key: 'don_vi_quan_ly', label: 'Đơn vị quản lý, chi trả chế độ khi về địa phương', type: 'unit', required: true, placeholder: 'VD: Trung tâm Huấn luyện và Thi đấu TDTT tỉnh Đồng Nai', auto: function (d) { return /^trung tâm/i.test(String(d.kinh_gui || '').trim()) ? String(d.kinh_gui).trim() : suggestCenter(d.kinh_gui); }, help: 'Tự gợi ý: chính đơn vị đề nghị (nếu là Trung tâm) hoặc Trung tâm HL&TĐ TDTT cùng tỉnh.' },
       { group: 'Ban hành' },
-      fSo, fNgay()
+      fSoVT
     ],
     sample: { kinh_gui: 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai', so_cv_den: '345/SVHTTDL-TDTT', doi_tuyen: 'Bắn súng', ten_giai: 'Vô địch Bắn súng các câu lạc bộ quốc gia', ds: [{ vai_tro: 'HLV', ho_ten: 'Trần Văn H' }, { vai_tro: 'VĐV', ho_ten: 'Lê Văn C' }, { vai_tro: 'VĐV', ho_ten: 'Phạm Thị D' }] },
     fileName: function (d) { return 'CV phuc dap - ' + (d.kinh_gui || ''); },
@@ -301,13 +306,13 @@
         const dv = String(d.don_vi_gui || d.kinh_gui || '').trim();
         blocks.push(M.pageBreak());
         blocks.push(M.appendixTitle([['DANH SÁCH'], [whoTat + ' ' + TEAM(d) + ' CỦA ', { text: dv ? U.upper(dv) : '……………', miss: !dv }, ' VỀ ĐƠN VỊ']],
-          ['(Đính kèm Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', FD(d.ngay_vb), ' của ' + S.tenTrungTam + ')']));
+          ['(Đính kèm Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
         blocks.push(M.table({ head: [[{ text: 'TT' }, { text: 'HỌ TÊN' }, { text: 'CHỨC DANH' }, { text: 'GHI CHÚ' }]], widths: [9, 45, 22, 24], align: ['center', 'left', 'center', 'left'],
           rows: hv.map(function (p, i) { return [String(i + 1), p.ho_ten || '', isHLV(p) ? 'HLV' : 'VĐV', p.ghi_chu || '']; }) }));
       }
       return {
         formCode: many ? 'M05b' : 'M05',
-        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v đồng ý cho ' + whoTat + ' về địa phương'], date: placeDate(d, S) },
+        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v đồng ý cho ' + whoTat + ' về địa phương'], date: placeDateVT(S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, '(3) Từ 03 người trở xuống dùng mẫu M05 (ghi tên trong công văn); trên 03 người phần mềm tự chuyển sang mẫu M05b và lập danh sách đính kèm.', NOTE_END]
       };
@@ -564,7 +569,7 @@
       ] },
       { group: 'Nơi nhận' },
       { key: 'kinh_gui', label: 'Kính gửi', type: 'tags', listType: 'so', required: true, help: 'Tự điền theo cột “Đơn vị” của danh sách: Sở VH-TT(DL) các tỉnh, Trung tâm TDTT Quân đội, Trung tâm HL&TĐ TDTT Công an nhân dân. Sửa tay thì phần mềm giữ nguyên nội dung Anh/Chị đã sửa.', suggestFrom: 'ds' },
-      fSo, fNgay()
+      fSoVT
     ],
     sample: { doi_tuyen: 'Xe đạp', so_qd: '180', ds: [{ ho_ten: 'Phạm Văn Long', don_vi: 'An Giang', chuc_danh: 'HLV trưởng' }, { ho_ten: 'Nguyễn Thị Bích', don_vi: 'Đồng Tháp', chuc_danh: 'VĐV' }], kinh_gui: ['Sở Văn hóa, Thể thao và Du lịch tỉnh An Giang', 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Tháp'] },
     fileName: function (d) { return 'CV thong bao tap trung - ' + (d.doi_tuyen || ''); },
@@ -591,13 +596,13 @@
         M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d)),
         M.pageBreak(),
         M.appendixTitle([['DANH SÁCH TẬP HUẤN ĐỘI TUYỂN ' + TEAM(d) + ' QUỐC GIA'], ['TẠI ' + U.upper(S.tenTrungTam)]],
-          ['(Kèm theo Công văn số: ', F(d.so_vb, '……'), '/' + S.khCV + ' ', FD(d.ngay_vb), '\ncủa ' + S.tenTrungTam + ')']),
+          ['(Kèm theo Công văn số: ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), '\ncủa ' + S.tenTrungTam + ')']),
         M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Đơn vị' }, { text: 'Chức danh' }]], widths: [10, 38, 30, 22], align: ['center', 'left', 'left', 'center'],
           rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.don_vi || '', p.chuc_danh || '']; }) : emptyRows(5, 4) })
       );
       return {
         formCode: 'M10',
-        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v thông báo tập trung HLV, VĐV đội tuyển ', team(d), ' quốc gia'], date: placeDate(d, S) },
+        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v thông báo tập trung HLV, VĐV đội tuyển ', team(d), ' quốc gia'], date: placeDateVT(S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, NOTE_END]
       };
@@ -622,7 +627,7 @@
         { key: 'nam_sinh', label: 'Năm sinh', type: 'year', w: 30 }
       ], help: 'Từ 03 người trở lên: phần mềm tự lập danh sách kèm theo.' },
       { key: 'tu_ngay', label: 'Thôi tập huấn kể từ ngày', type: 'date', required: true },
-      fSo, fNgay()
+      fSoVT
     ],
     sample: { ten_so: 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai', doi_tuyen: 'Taekwondo', so_qd: '125', so_qd_thoi: '560', ds: [{ vai_tro: 'VĐV', ho_ten: 'Nguyễn Văn C', nam_sinh: '2003' }] },
     fileName: function (d) { return 'CV thong bao thoi tap huan - ' + (d.ten_so || ''); },
@@ -649,13 +654,13 @@
       if (list.length >= 3) {
         blocks.push(M.pageBreak());
         blocks.push(M.appendixTitle([['DANH SÁCH ' + U.upper(dt.full) + ' THÔI TẬP HUẤN'], ['ĐỘI TUYỂN ' + TEAM(d) + ' QUỐC GIA NĂM ' + yr(d)]],
-          ['(Kèm theo Công văn số: ', F(d.so_vb, '……'), '/' + S.khCV + ' ', FD(d.ngay_vb), ' của ' + S.tenTrungTam + ')']));
+          ['(Kèm theo Công văn số: ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
         blocks.push(M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Chức danh' }]], widths: [10, 50, 18, 22], align: ['center', 'left', 'center', 'center'],
           rows: list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.vai_tro || '']; }) }));
       }
       return {
         formCode: 'M11',
-        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v thông báo thôi tập huấn ' + dt.short + '\nđội tuyển ', team(d), ' quốc gia'], date: placeDate(d, S) },
+        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v thông báo thôi tập huấn ' + dt.short + '\nđội tuyển ', team(d), ' quốc gia'], date: placeDateVT(S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, '(3) Từ 03 VĐV trở lên thì kèm theo danh sách (phần mềm tự lập).', NOTE_END]
       };
@@ -779,7 +784,7 @@
       ] },
       { group: 'Ban hành' },
       { key: 'vv', label: 'Trích yếu (V/v)', type: 'text', placeholder: 'Tự động', auto: function (d) { return 'tiếp nhận HLV, VĐV ' + (d.don_vi || '…') + ' gửi tập huấn'; } },
-      fSo, fNgay()
+      fSoVT
     ],
     sample: { kinh_gui: 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Tháp', so_cv_den: '210/SVHTTDL-TDTT', don_vi: 'tỉnh Đồng Tháp', doi_tuyen: 'Bơi lội trẻ', ds: [{ ho_ten: 'Lê Văn A', chuc_danh: 'HLV' }, { ho_ten: 'Trần Thị B', chuc_danh: 'VĐV' }] },
     fileName: function (d) { return 'CV phuc dap gui tap huan - ' + (d.don_vi || ''); },
@@ -797,13 +802,13 @@
         M.closing([['- Như trên;'], ['- Các phòng, ban trực thuộc Trung tâm;'], ['- BHL đội tuyển ', team(d), ';'], luu(S, d)], signer(S, d)),
         M.pageBreak(),
         M.appendixTitle([['DANH SÁCH HLV, VĐV ĐƠN VỊ ', { text: d.don_vi ? U.upper(d.don_vi) : '……', miss: !d.don_vi }, ' GỬI TẬP HUẤN NĂM ' + (U.year(d.tu_ngay) || yr(d))]],
-          ['(Kèm theo Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', FD(d.ngay_vb), '\ncủa ' + S.tenTrungTam + ')']),
+          ['(Kèm theo Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), '\ncủa ' + S.tenTrungTam + ')']),
         M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Chức danh' }, { text: 'Ghi chú' }]], widths: [10, 45, 22, 23], align: ['center', 'left', 'center', 'left'],
           rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.chuc_danh || '', p.ghi_chu || '']; }) : emptyRows(5, 4) })
       ];
       return {
         formCode: 'M14',
-        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v ', F(d.vv)], date: placeDate(d, S) },
+        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v ', F(d.vv)], date: placeDateVT(S) },
         blocks: blocks,
         notes: [NOTE_1, NOTE_CV, NOTE_END]
       };
@@ -856,7 +861,7 @@
       { group: 'Nội dung' },
       peopleStop,
       { key: 'tu_ngay', label: 'Thôi tập huấn từ ngày', type: 'date', required: true },
-      fSo, fNgay()
+      fSoVT
     ],
     sample: { doi_tuyen: 'Judo', so_qd: '125', nguon: 'bhl', ttr_so: '08', ttr_ve_viec: 'đề nghị cho thôi tập huấn vận động viên', ds: [{ vai_tro: 'VĐV', ho_ten: 'Nguyễn Văn Nam', nam_sinh: '2004', don_vi: 'TP. Hồ Chí Minh', ly_do: 'Không đáp ứng yêu cầu chuyên môn' }] },
     fileName: function (d) { return 'To trinh thoi tap huan - ' + (d.doi_tuyen || ''); },
@@ -893,14 +898,14 @@
       if (list.length >= 4) {
         blocks.push(M.pageBreak());
         blocks.push(M.appendixTitle([['DANH SÁCH ' + U.upper(dt.full) + ' THÔI TẬP HUẤN'], ['ĐỘI TUYỂN ' + TEAM(d) + ' QUỐC GIA NĂM ' + yr(d)]],
-          ['(Kèm theo Tờ trình số: ', F(d.so_vb, '……'), '/' + S.khTTrTT + ' ', FD(d.ngay_vb), ' của ' + S.tenTrungTam + ')']));
+          ['(Kèm theo Tờ trình số: ', F(d.so_vb, '……'), '/' + S.khTTrTT + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
         blocks.push(M.table({ head: [[{ text: 'STT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Đơn vị' }, { text: 'Chức danh' }, { text: 'Lý do thôi tập huấn' }]],
           widths: [7, 24, 11, 20, 12, 26], align: ['center', 'left', 'center', 'left', 'center', 'left'],
           rows: list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.don_vi || '', p.vai_tro || '', p.ly_do || '']; }) }));
       }
       return {
         formCode: 'M15',
-        header: { left: orgCenter(S), number: number(d, S.khTTrTT), date: placeDate(d, S) },
+        header: { left: orgCenter(S), number: number(d, S.khTTrTT), date: placeDateVT(S) },
         blocks: blocks,
         notes: [NOTE_1,
           '(2) Nếu xuất phát từ đề xuất của Ban huấn luyện (VĐV vi phạm nội quy; không đáp ứng yêu cầu chuyên môn) thì bắt buộc có căn cứ Quyết định 282 (nếu có công văn của địa phương xin rút về thì không sử dụng căn cứ 282).',
