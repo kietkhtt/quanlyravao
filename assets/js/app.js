@@ -1044,6 +1044,13 @@
 
   // Lịch sử chung: mọi lượt xuất Word / in của tất cả người dùng (đọc từ máy chủ)
   let sharedHist = null, sharedErr = '';
+  const shf = { s: '', mo: '' }; // bộ lọc lịch sử chung: người soạn, tháng
+  function aggOf(recs) {
+    const m = {};
+    recs.forEach(function (r) { const k = [r.s || '', r.m || '', r.ti || '', String(r.t || '').slice(0, 7)].join('\u0001'); m[k] = (m[k] || 0) + (r.n || 1); });
+    return Object.keys(m).map(function (k) { return k.split('\u0001').concat([m[k]]); });
+  }
+  function monthVN(m) { return m ? m.slice(5) + '/' + m.slice(0, 4) : ''; }
   async function loadSharedHistory() {
     if (!apiAvailable()) { sharedErr = 'Lịch sử chung chỉ có khi dùng bản trên mạng.'; renderSharedHistory(); return; }
     try {
@@ -1053,7 +1060,8 @@
       const j = await r.json().catch(function () { return {}; });
       if (adm && r.status === 401) { adminLogout(); return loadSharedHistory(); }
       if (!r.ok || !j.ok) throw new Error(j.error || 'Không tải được lịch sử chung.');
-      if (adm) { j.total = j.recs.length; j.recs = j.recs.slice(0, 300); }
+      if (adm) { j.total = j.recs.length; j.agg = aggOf(j.recs); j.recs = j.recs.slice(0, 300); }
+      if (!j.agg) j.agg = aggOf(j.recs || []);
       sharedHist = j; sharedErr = '';
     } catch (e) { sharedErr = e.message || 'Không kết nối được máy chủ.'; }
     renderSharedHistory();
@@ -1064,15 +1072,51 @@
     if (!sharedHist) { box.innerHTML = '<div class="empty">Đang tải…</div>'; return; }
     const pending = U.store.get('statsQueue', []).length;
     const ACT = { word: 'Xuất Word', 'in': 'In / PDF', loat: 'Hàng loạt' };
-    const recs = sharedHist.recs || [];
+    const all = sharedHist.recs || [];
     const adm = !!st.adminPw;
+    const agg = sharedHist.agg || [];
+    const months = Array.from(new Set(agg.map(function (a) { return a[3]; }).filter(Boolean))).sort().reverse();
+    const aggM = agg.filter(function (a) { return !shf.mo || a[3] === shf.mo; });
+    const sum = function (rows) { return rows.reduce(function (t, a) { return t + a[4]; }, 0); };
+    const byKey = function (rows, f) { const m = {}; rows.forEach(function (a) { const k = f(a); m[k] = (m[k] || 0) + a[4]; }); return Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (x, y) { return y[1] - x[1] || x[0].localeCompare(y[0], 'vi'); }); };
+    const persons = byKey(agg, function (a) { return a[0] || '(không rõ)'; });
+    if (shf.s && !persons.some(function (p) { return p[0] === shf.s; })) shf.s = '';
+    const recs = all.filter(function (r) { return (!shf.s || (r.s || '(không rõ)') === shf.s) && (!shf.mo || String(r.t || '').slice(0, 7) === shf.mo); });
+    const formName = function (a) { return (a[1] ? a[1] + ' – ' : '') + (a[2] || ''); };
+    let summary;
+    if (shf.s) {
+      const mine = aggM.filter(function (a) { return (a[0] || '(không rõ)') === shf.s; });
+      const rows = byKey(mine, formName);
+      summary = '<div class="sh-sum"><p><b>' + U.esc(shf.s) + '</b>' + (shf.mo ? ' — tháng ' + monthVN(shf.mo) : '') + ': đã làm <b>' + sum(mine) + '</b> văn bản, ' + rows.length + ' loại.</p>' +
+        '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Loại văn bản (biểu mẫu)</th><th class="n">Số văn bản</th></tr></thead><tbody>' +
+        (rows.length ? rows.map(function (r, i) { return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(r[0]) + '</td><td class="n"><b>' + r[1] + '</b></td></tr>'; }).join('') : '<tr><td colspan="3" class="muted">Không có văn bản trong thời gian này.</td></tr>') +
+        '</tbody></table></div></div>';
+    } else {
+      const ps = byKey(aggM, function (a) { return a[0] || '(không rõ)'; });
+      summary = '<div class="sh-sum"><p>Tổng' + (shf.mo ? ' tháng ' + monthVN(shf.mo) : '') + ': <b>' + sum(aggM) + '</b> văn bản, <b>' + ps.length + '</b> người soạn. Bấm tên để xem chi tiết từng người.</p>' +
+        '<div class="tbl-wrap" style="max-height:300px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Người soạn</th><th class="n">Số văn bản</th><th>Loại văn bản đã làm</th></tr></thead><tbody>' +
+        (ps.length ? ps.map(function (p, i) {
+          const kinds = byKey(aggM.filter(function (a) { return (a[0] || '(không rõ)') === p[0]; }), function (a) { return a[1] || a[2] || '?'; });
+          return '<tr><td class="n">' + (i + 1) + '</td><td><button type="button" class="linkbtn" data-shs="' + U.esc(p[0]) + '">' + U.esc(p[0]) + '</button></td><td class="n"><b>' + p[1] + '</b></td><td>' + kinds.map(function (k) { return '<span class="badge">' + U.esc(k[0]) + '</span> ' + k[1]; }).join(' &nbsp;') + '</td></tr>';
+        }).join('') : '<tr><td colspan="4" class="muted">Chưa có dữ liệu.</td></tr>') + '</tbody></table></div></div>';
+    }
+    const bar = '<div class="sh-filter"><label>Người soạn <select id="sh-s"><option value="">Tất cả người soạn</option>' +
+      persons.map(function (p) { return '<option value="' + U.esc(p[0]) + '"' + (p[0] === shf.s ? ' selected' : '') + '>' + U.esc(p[0]) + ' (' + p[1] + ')</option>'; }).join('') + '</select></label>' +
+      '<label>Tháng <select id="sh-mo"><option value="">Tất cả</option>' + months.map(function (m) { return '<option value="' + m + '"' + (m === shf.mo ? ' selected' : '') + '>' + monthVN(m) + '</option>'; }).join('') + '</select></label>' +
+      (shf.s || shf.mo ? '<button type="button" class="btn sm" id="sh-clear">Bỏ lọc</button>' : '') + '</div>';
+    if (!box.dataset.bound) {
+      box.dataset.bound = '1';
+      box.addEventListener('change', function (e) { if (e.target.id === 'sh-s') { shf.s = e.target.value; renderSharedHistory(); } else if (e.target.id === 'sh-mo') { shf.mo = e.target.value; renderSharedHistory(); } });
+      box.addEventListener('click', function (e) { const b = e.target.closest('[data-shs]'); if (b) { shf.s = b.dataset.shs; renderSharedHistory(); return; } if (e.target.id === 'sh-clear') { shf.s = ''; shf.mo = ''; renderSharedHistory(); } });
+    }
     box.innerHTML = (pending ? '<p class="muted">Còn ' + pending + ' lượt trên máy này chưa gửi được lên máy chủ (sẽ tự gửi khi có mạng).</p>' : '') +
+      (all.length ? bar + summary + '<h4 class="sh-h">Chi tiết' + (shf.s ? ' — ' + U.esc(shf.s) : '') + (shf.mo ? ' — tháng ' + monthVN(shf.mo) : '') + '</h4>' : '') +
       (recs.length ? '<div class="tbl-wrap" style="max-height:420px;overflow:auto"><table class="list"><thead><tr><th>STT</th><th>Thời gian</th><th>Người soạn</th>' + (adm ? '<th>Nội dung soạn</th>' : '') + '<th>Biểu mẫu</th><th>Hình thức</th>' + (adm ? '<th></th>' : '') + '</tr></thead><tbody>' +
         recs.map(function (r, i) {
           return '<tr><td class="n">' + (i + 1) + '</td><td>' + U.esc(fmtVN(r.t)) + '</td><td>' + U.esc(r.s || '') + '</td>' + (adm ? '<td>' + U.esc(r.nd || r.f || '—') + '</td>' : '') + '<td><span class="badge">' + U.esc(r.m || '') + '</span> ' + U.esc(r.ti || '') + '</td><td>' + U.esc((ACT[r.a] || r.a || '') + ((r.n || 1) > 1 ? ' (' + r.n + ')' : '')) + '</td>' +
             (adm ? '<td class="acts">' + (r.id ? '<button class="btn sm danger" data-sdel="' + i + '">Xoá</button>' : '') + '</td>' : '') + '</tr>';
-        }).join('') + '</tbody></table></div>' + (sharedHist.total > recs.length ? '<p class="muted">Hiện ' + recs.length + '/' + sharedHist.total + ' lượt gần nhất. Xem đầy đủ ở “Thống kê (quản trị)”.</p>' : '')
-        : '<div class="empty">Chưa có văn bản nào được xuất.</div>');
+        }).join('') + '</tbody></table></div>' + (sharedHist.total > all.length ? '<p class="muted">Bảng chi tiết hiện ' + all.length + '/' + sharedHist.total + ' lượt gần nhất' + (shf.s || shf.mo ? ' (lọc còn ' + recs.length + ')' : '') + '; số liệu tổng hợp phía trên tính trên toàn bộ ' + sharedHist.total + ' lượt.</p>' : '')
+        : '<div class="empty">' + (all.length ? 'Không có lượt nào khớp bộ lọc trong ' + all.length + ' lượt gần nhất.' : 'Chưa có văn bản nào được xuất.') + '</div>');
   }
 
   // Bảng thống kê toàn bộ văn bản đã soạn (chỉ quản trị viên)
@@ -1090,10 +1134,11 @@
     try { recs = await load(); } catch (e) { toast(e.message, true); return; }
     const ACT = { word: 'Xuất Word', 'in': 'In / PDF', loat: 'Hàng loạt' };
     function fmtT(t) { return fmtVN(t); }
-    let month = '', sel = new Set();
+    let month = '', person = '', sel = new Set();
     while (true) {
       const months = Array.from(new Set(recs.map(function (r) { return String(r.t).slice(0, 7); }))).sort().reverse();
-      const view = function () { return recs.filter(function (r) { return !month || String(r.t).slice(0, 7) === month; }); };
+      const persons = Array.from(new Set(recs.map(function (r) { return r.s || '(không rõ)'; }))).sort(function (a, b) { return a.localeCompare(b, 'vi'); });
+      const view = function () { return recs.filter(function (r) { return (!month || String(r.t).slice(0, 7) === month) && (!person || (r.s || '(không rõ)') === person); }); };
       function group(list, key) {
         const m = {};
         list.forEach(function (r) { const k = r[key] || '(không rõ)'; m[k] = (m[k] || 0) + (r.n || 1); });
@@ -1116,12 +1161,14 @@
       }
       const res = await dialog('<h3>Thống kê văn bản đã soạn</h3>' +
         '<label class="lbl" for="st-month">Tháng</label><select id="st-month"><option value="">Tất cả</option>' + months.map(function (m) { return '<option value="' + m + '"' + (m === month ? ' selected' : '') + '>' + m.slice(5) + '/' + m.slice(0, 4) + '</option>'; }).join('') + '</select>' +
+        '<label class="lbl" for="st-person">Người soạn</label><select id="st-person"><option value="">Tất cả</option>' + persons.map(function (p) { return '<option value="' + U.esc(p) + '"' + (p === person ? ' selected' : '') + '>' + U.esc(p) + '</option>'; }).join('') + '</select>' +
         '<div id="st-box"></div>',
         [{ label: 'Đóng', value: 'cancel' }, { label: 'Tải Excel', value: 'xlsx' }, { label: 'Xoá mục đã chọn', value: 'del', danger: true }],
         function (body) {
           const box = body.querySelector('#st-box');
           paint(box);
           body.querySelector('#st-month').addEventListener('change', function (e) { month = e.target.value; sel.clear(); paint(box); });
+          body.querySelector('#st-person').addEventListener('change', function (e) { person = e.target.value; sel.clear(); paint(box); });
           box.addEventListener('change', function (e) {
             if (e.target.id === 'st-all') { box.querySelectorAll('[data-sid]').forEach(function (c) { c.checked = e.target.checked; if (c.checked) sel.add(c.dataset.sid); else sel.delete(c.dataset.sid); }); return; }
             const id = e.target.dataset.sid; if (!id) return;
@@ -1134,7 +1181,7 @@
           return [String(i + 1), fmtT(r.t), r.s || '', r.nd || '', r.m || '', r.ti || '', r.d || '', r.f || '', ACT[r.a] || r.a || '', String(r.n || 1)];
         }));
         const byS = [['STT', 'Người soạn', 'Số văn bản']].concat(group(list, 's').map(function (r, i) { return [String(i + 1), r[0], String(r[1])]; }));
-        U.download(window.XLSX_LITE.write([{ name: 'Chi tiet', rows: rows, widths: [6, 20, 24, 60, 10, 40, 20, 50, 14, 12], header: true, freeze: true }, { name: 'Theo nguoi soan', rows: byS, widths: [6, 30, 14], header: true }]),
+        U.download(window.XLSX_LITE.write([{ name: 'Chi tiet', rows: rows, widths: [6, 20, 24, 60, 10, 40, 20, 50, 14, 12], header: true, freeze: true }, { name: 'Theo nguoi soan', rows: byS, widths: [6, 30, 14], header: true }, { name: 'Nguoi soan - loai VB', rows: [['STT', 'Người soạn', 'Mã mẫu', 'Biểu mẫu', 'Số văn bản']].concat(group(list.map(function (r) { return Object.assign({}, r, { sk: (r.s || '(không rõ)') + '\u0001' + (r.m || '') + '\u0001' + (r.ti || '') }); }), 'sk').sort(function (x, y) { return x[0].localeCompare(y[0], 'vi') || y[1] - x[1]; }).map(function (r, i) { const k = r[0].split('\u0001'); return [String(i + 1), k[0], k[1], k[2], String(r[1])]; })), widths: [6, 30, 10, 50, 12], header: true }]),
           'Thong ke van ban' + (month ? ' ' + month : '') + '.xlsx');
         continue;
       }

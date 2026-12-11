@@ -419,3 +419,13 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 #btn-khhl, #btn-khhl-forms { background: #c8102e; border-color: #c8102e; color: #ffde00; font-weight: 700; }
 #btn-khhl:hover, #btn-khhl-forms:hover { background: #a50d26; border-color: #a50d26; color: #ffe94d; }
 #btn-khhl:focus-visible, #btn-khhl-forms:focus-visible { outline: 2px solid #ffde00; outline-offset: 2px; }
+
+/* Lịch sử chung: lọc theo người soạn, tháng */
+.sh-filter { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-end; margin: 4px 0 10px; }
+.sh-filter label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted, #556); }
+.sh-filter select { min-width: 220px; max-width: 100%; }
+.sh-sum { margin-bottom: 12px; }
+.sh-sum p { margin: 0 0 8px; }
+.sh-h { margin: 6px 0; font-size: 14px; }
+.linkbtn { background: none; border: 0; padding: 0; color: var(--brand, #1d3a8a); font: inherit; font-weight: 600; cursor: pointer; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
+.linkbtn:hover { text-decoration-thickness: 2px; }

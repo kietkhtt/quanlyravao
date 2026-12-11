@@ -92,7 +92,11 @@ module.exports = async function handler(req, res) {
 
     if (body.action === 'recent') {
       const all = await listAll();
-      return send(res, 200, { ok: true, total: all.length, recs: all.slice(0, 300).map(function (r) { const x = Object.assign({}, r); delete x.id; delete x.nd; delete x.f; return x; }) }); // nội dung soạn, tên file (có tên VĐV): chỉ quản trị viên xem
+      // Tổng hợp toàn bộ (người soạn × biểu mẫu × tháng) để lọc, đếm chính xác dù danh sách chỉ trả 300 lượt gần nhất
+      const am = {};
+      all.forEach(function (r) { const k = [r.s || '', r.m || '', r.ti || '', String(r.t || '').slice(0, 7)].join('\u0001'); am[k] = (am[k] || 0) + (r.n || 1); });
+      const agg = Object.keys(am).map(function (k) { return k.split('\u0001').concat([am[k]]); });
+      return send(res, 200, { ok: true, total: all.length, agg: agg, recs: all.slice(0, 300).map(function (r) { const x = Object.assign({}, r); delete x.id; delete x.nd; delete x.f; return x; }) }); // nội dung soạn, tên file (có tên VĐV): chỉ quản trị viên xem
     }
 
     // Các thao tác còn lại cần quyền quản trị
