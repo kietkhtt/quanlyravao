@@ -34,7 +34,7 @@ Hỗ trợ: 037.955.0647 · kietkhtt@gmail.com
 | 2 | M02 | Đơn xin nghỉ phép VĐV (01 – 03 ngày) |
 | 3 | M03 | Đơn xin nghỉ phép HLV (01 – 02 ngày) |
 | 4 | M04 | Đơn xin nghỉ phép HLV (từ 03 ngày) |
-| 5 | M05 | Công văn phúc đáp địa phương |
+| 5 | M05 / M05b | Công văn phúc đáp địa phương — từ 03 người trở xuống dùng M05 (ghi tên trong công văn); trên 03 người phần mềm tự chuyển sang M05b (có danh sách đính kèm) |
 | 6 | M06 / M12 | Tờ trình thi đấu giao hữu (Thủ Đức / các Ban) |
 | 7 | M07 / M09 | Tờ trình HLV đi quan sát giải (các Ban / Thủ Đức) |
 | 8 | M08 | Tờ trình tập luyện ngày Lễ, Chủ nhật |

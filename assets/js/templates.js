@@ -237,7 +237,9 @@
   T.push({
     id: 'M05', code: 'M05', qdImport: { mode: 'cv', fields: ['kinh_gui', 'so_cv_den', 'ngay_cv_den', 'doi_tuyen', 'tu_ngay', 'den_ngay', 'ten_giai', 'noi_dung_ve'], people: 'ds', peopleDefault: true }, category: 'Công văn', target: 'Phòng QLHL&CTCT', approver: 'Ban Giám đốc ký',
     title: 'Công văn phúc đáp địa phương (đồng ý cho HLV, VĐV về địa phương)',
-    description: 'Đồng ý giải quyết cho HLV, VĐV đang tập huấn về địa phương làm nhiệm vụ/tham dự giải theo công văn đề nghị của địa phương.',
+    description: 'Đồng ý giải quyết cho HLV, VĐV đang tập huấn về địa phương làm nhiệm vụ/tham dự giải theo công văn đề nghị của địa phương. Từ 03 người trở xuống: mẫu M05 (ghi tên trong công văn); trên 03 người: phần mềm tự chuyển sang mẫu M05b (có danh sách đính kèm).',
+    codeAlt: 'M05b',
+    codeFor: function (d) { return people(d).length > 3 ? 'M05b' : 'M05'; },
     fields: [
       { group: 'Công văn đến' },
       { key: 'kinh_gui', label: 'Kính gửi (đơn vị đề nghị)', type: 'so', required: true, placeholder: 'VD: Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai' },
@@ -251,8 +253,9 @@
       { group: 'Danh sách được về địa phương' },
       { key: 'ds', label: 'HLV, VĐV', type: 'people', required: true, columns: [
         { key: 'vai_tro', label: 'Vai trò', type: 'select', options: ['VĐV', 'HLV'], w: 22 },
-        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 78 }
-      ] },
+        { key: 'ho_ten', label: 'Họ và tên', type: 'text', w: 78 },
+        { key: 'ghi_chu', label: 'Ghi chú (chỉ in ở danh sách đính kèm M05b)', type: 'text', w: 0, wide: true }
+      ], help: 'Từ 03 người trở xuống: dùng mẫu M05 (ghi tên ngay trong công văn). Trên 03 người: phần mềm tự chuyển sang mẫu M05b – công văn ghi “(danh sách đính kèm)” và lập trang danh sách kèm theo.' },
       { key: 'tu_ngay', label: 'Từ ngày', type: 'date', required: true, half: true },
       { key: 'den_ngay', label: 'Đến ngày', type: 'date', required: true, half: true },
       { key: 'don_vi_quan_ly', label: 'Đơn vị quản lý, chi trả chế độ khi về địa phương', type: 'unit', required: true, placeholder: 'VD: Trung tâm Huấn luyện và Thi đấu TDTT tỉnh Đồng Nai', auto: function (d) { return /^trung tâm/i.test(String(d.kinh_gui || '').trim()) ? String(d.kinh_gui).trim() : suggestCenter(d.kinh_gui); }, help: 'Tự gợi ý: chính đơn vị đề nghị (nếu là Trung tâm) hoặc Trung tâm HL&TĐ TDTT cùng tỉnh.' },
@@ -270,30 +273,43 @@
       const khac = d.ly_do === 'khac';
       const noiDung = String(d.noi_dung_ve || '').trim().replace(/[.;,]+$/, '');
       const purpose = khac ? [' về địa phương ', F(noiDung, '……………')] : [' về tham dự giải ', Fd(giai(d.ten_giai))];
+      const many = list.length > 3; // M05b: trên 03 người thì kèm danh sách
+      const hv = h.concat(v);
       const blocks = [
         M.kinhGui([[F(d.kinh_gui)]]),
-        P(['Trung tâm Huấn luyện thể thao quốc gia nhận được Công văn số ', F(d.so_cv_den, '…/…'), ' ', FD(d.ngay_cv_den), ' của ', F(d.don_vi_gui), ' về việc xin phép cho ' + who + ' đang tập huấn đội tuyển ', team(d), ' quốc gia'].concat(purpose).concat(['. Trung tâm Huấn luyện thể thao quốc gia đồng ý giải quyết cho ' + cac + who + ' có tên sau được trở về địa phương' + (list.length > 1 ? ' gồm' : '') + ':']))
+        P(['Trung tâm Huấn luyện thể thao quốc gia nhận được Công văn số ', F(d.so_cv_den, '…/…'), ' ', FD(d.ngay_cv_den), ' của ', F(d.don_vi_gui), ' về việc xin phép cho ' + who + ' đang tập huấn đội tuyển ', team(d), ' quốc gia'].concat(purpose).concat(['. Trung tâm Huấn luyện thể thao quốc gia đồng ý giải quyết cho ' + cac + who + ' có tên sau được trở về địa phương' + (many ? ' ' : (list.length > 1 ? ' gồm:' : ':'))]).concat(many ? [{ text: '(danh sách đính kèm)', i: true }, '.'] : []))
       ];
       // Trình bày như mẫu chuẩn: nhãn – họ tên, căn thẳng cột, không gạch đầu dòng, không chấm phẩy
       const rows = [];
-      [['Huấn luyện viên:', h], ['Vận động viên:', v]].forEach(function (g) {
+      if (!many) [['Huấn luyện viên:', h], ['Vận động viên:', v]].forEach(function (g) {
         g[1].forEach(function (p, k) {
           rows.push([[''], [k === 0 ? g[0] : ''], [p.ho_ten ? p.ho_ten : F('', '……………')]]);
         });
       });
-      if (!rows.length) rows.push([[''], ['Vận động viên:'], [F('', '………………………')]]);
-      blocks.push(M.grid({ widths: [8, 25, 67], rows: rows }));
+      if (!many) {
+        if (!rows.length) rows.push([[''], ['Vận động viên:'], [F('', '………………………')]]);
+        blocks.push(M.grid({ widths: [8, 25, 67], rows: rows }));
+      }
       blocks.push(
         P(['Thời gian: '].concat(range(d)), { align: 'left', indent: true }),
         P(['Trong thời gian ' + cac + who + ' trở về địa phương, ', F(d.don_vi_quan_ly), ' chịu trách nhiệm quản lý toàn diện, đồng thời chi trả các chế độ cho ' + cac + who + ' có tên nêu trên.']),
         P(['Trân trọng./.']),
         M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d))
       );
+      const whoTat = h.length && !v.length ? 'HLV' : (v.length && !h.length ? 'VĐV' : 'HLV, VĐV');
+      if (many) {
+        const dv = String(d.don_vi_gui || d.kinh_gui || '').trim();
+        blocks.push(M.pageBreak());
+        blocks.push(M.appendixTitle([['DANH SÁCH'], [whoTat + ' ' + TEAM(d) + ' CỦA ', { text: dv ? U.upper(dv) : '……………', miss: !dv }, ' VỀ ĐƠN VỊ']],
+          ['(Đính kèm Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', FD(d.ngay_vb), ' của ' + S.tenTrungTam + ')']));
+        blocks.push(M.table({ head: [[{ text: 'TT' }, { text: 'HỌ TÊN' }, { text: 'CHỨC DANH' }, { text: 'GHI CHÚ' }]], widths: [9, 45, 22, 24], align: ['center', 'left', 'center', 'left'],
+          rows: hv.map(function (p, i) { return [String(i + 1), p.ho_ten || '', isHLV(p) ? 'HLV' : 'VĐV', p.ghi_chu || '']; }) }));
+      }
       return {
-        formCode: 'M05',
-        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v đồng ý cho ' + (h.length && !v.length ? 'HLV' : (v.length && !h.length ? 'VĐV' : 'HLV, VĐV')) + ' về địa phương'], date: placeDate(d, S) },
+        formCode: many ? 'M05b' : 'M05',
+        header: { left: orgCenter(S), number: number(d, S.khCV, 2), vv: ['V/v đồng ý cho ' + whoTat + ' về địa phương'], date: placeDate(d, S) },
         blocks: blocks,
-        notes: [NOTE_1, NOTE_CV, NOTE_END]
+        notes: [NOTE_1, NOTE_CV, '(3) Từ 03 người trở xuống dùng mẫu M05 (ghi tên trong công văn); trên 03 người phần mềm tự chuyển sang mẫu M05b và lập danh sách đính kèm.', NOTE_END]
       };
     },
     check: function (d) {

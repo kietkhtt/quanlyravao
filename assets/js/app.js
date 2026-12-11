@@ -114,6 +114,8 @@
   function allTemplates() { return BUILTIN.concat(st.customs.map(customToTemplate)); }
   function getTpl(id) { return allTemplates().find(function (t) { return t.id === id; }); }
   function tpl() { return getTpl(st.tplId) || BUILTIN[0]; }
+  // Mã mẫu theo dữ liệu (VD: M05 tự chuyển M05b khi danh sách trên 03 người)
+  function codeOf(t, d) { try { return t.codeFor ? t.codeFor(d || {}) : t.code; } catch (e) { return t.code; } }
 
   /* ================= THÔNG BÁO ================= */
   let toastTimer = null;
@@ -282,7 +284,7 @@
   /* ================= CHỌN BIỂU MẪU ================= */
   function renderPicker() {
     const t = tpl();
-    $('#tpl-code').textContent = t.code;
+    $('#tpl-code').textContent = codeOf(t, data());
     $('#tpl-name').textContent = t.title;
     const meta = $('#tpl-meta');
     let html = U.esc(t.description || '') + '<div class="tags">' +
@@ -313,7 +315,7 @@
     const f = U.fold(filter || '');
     const groups = {};
     allTemplates().forEach(function (t) {
-      if (f && U.fold(t.code + ' ' + t.title + ' ' + t.category + ' ' + (t.description || '')).indexOf(f) < 0) return;
+      if (f && U.fold(t.code + ' ' + (t.codeAlt || '') + ' ' + t.title + ' ' + t.category + ' ' + (t.description || '')).indexOf(f) < 0) return;
       (groups[t.category] = groups[t.category] || []).push(t);
     });
     const keys = Object.keys(groups);
@@ -821,6 +823,8 @@
       if (f.mustHave && !String(d[f.key] || '').trim()) out.unshift({ level: 'error', msg: 'Bắt buộc nhập “' + f.label + '” trước khi xuất hoặc in văn bản.', missing: [f] });
     });
     if (t.check) { try { (t.check(filled(t, d), st.settings) || []).forEach(function (c) { out.push(c); }); } catch (e) { console.error(e); } }
+    // Mẫu tự chuyển theo số người (M05 ↔ M05b)
+    if (t.codeFor && t.codeFor(d) !== t.code) out.unshift({ level: 'info', msg: 'Danh sách trên 03 người: phần mềm tự chuyển sang mẫu ' + t.codeFor(d) + ' — công văn ghi “(danh sách đính kèm)” và lập trang danh sách kèm theo. Còn từ 03 người trở xuống sẽ tự trở về mẫu ' + t.code + '.' });
     // Sau khi “Kiểm tra thể thức KHHL” tự điều chỉnh: nhắc các thông tin còn thiếu so với mẫu
     if (t.id === 'M28' && st.khhl && window.QLHL_KHHL) {
       const km = window.QLHL_KHHL.missingInfo(d);
@@ -901,6 +905,7 @@
       console.error(e);
       pages.innerHTML = '<div class="page"><p style="color:#b00020">Lỗi dựng văn bản: ' + U.esc(e.message) + '</p></div>';
     }
+    $('#tpl-code').textContent = codeOf(t, data());
     renderChecks();
     fitZoom();
   }
@@ -959,11 +964,11 @@
       else { const doc = buildDoc(); blob = await M.toDocx(Object.assign(doc, { fileTitle: t.title }), { clean: st.clean, fit: window.PAGINATE.render(doc, st.clean, M).level }); }
       const day = U.parseISO(d.ngay_vb) ? U.fmtShort(d.ngay_vb).replace(/\//g, '-') : U.fmtShort(U.todayISO()).replace(/\//g, '-');
       const base = t.fileName ? t.fileName(d) : t.title;
-      const name = safeName(t.code + ' - ' + base + ' - ' + day) + (st.clean ? '' : ' (ban huong dan)') + '.docx';
+      const name = safeName(codeOf(t, d) + ' - ' + base + ' - ' + day) + (st.clean ? '' : ' (ban huong dan)') + '.docx';
       U.download(blob, name);
-      addHistory({ tplId: t.id, code: t.code, title: t.title, file: name, soan: (d.nguoi_soan || '').trim(), action: 'Word', data: U.clone(data()) });
+      addHistory({ tplId: t.id, code: codeOf(t, d), title: t.title, file: name, soan: (d.nguoi_soan || '').trim(), action: 'Word', data: U.clone(data()) });
       rememberSoan(d.nguoi_soan);
-      logStat({ m: t.code, ti: t.title, s: soanName(d.nguoi_soan), d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, d), a: 'word', f: name });
+      logStat({ m: codeOf(t, d), ti: t.title, s: soanName(d.nguoi_soan), d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, d), a: 'word', f: name });
       toast('Đã tạo file: ' + name);
     } catch (e) {
       console.error(e);
@@ -1170,9 +1175,9 @@
     }
     if (HLV) { root.style.display = 'block'; M.enforceLines(root); root.style.display = ''; } // R6 bản HLV: vẽ lại nét bảng bị thiếu trước khi in
     const d = data();
-    addHistory({ tplId: t.id, code: t.code, title: t.title, file: '(In / PDF) ' + t.title, soan: (d.nguoi_soan || '').trim(), action: 'In', data: U.clone(d) });
+    addHistory({ tplId: t.id, code: codeOf(t, d), title: t.title, file: '(In / PDF) ' + t.title, soan: (d.nguoi_soan || '').trim(), action: 'In', data: U.clone(d) });
     rememberSoan(d.nguoi_soan);
-    logStat({ m: t.code, ti: t.title, s: soanName(d.nguoi_soan), d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, filled(t, d)), a: 'in', f: safeName(t.code + ' - ' + (t.fileName ? t.fileName(filled(t, d)) : t.title)) });
+    logStat({ m: codeOf(t, d), ti: t.title, s: soanName(d.nguoi_soan), d: d.doi_tuyen || d.don_vi || '', nd: noiDung(t, filled(t, d)), a: 'in', f: safeName(codeOf(t, d) + ' - ' + (t.fileName ? t.fileName(filled(t, d)) : t.title)) });
     setTimeout(function () { window.print(); }, 50);
   }
 
@@ -1421,7 +1426,7 @@
     sel.innerHTML = cats.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + U.esc(c) + '</option>'; }).join('');
     const q = U.fold($('#forms-search').value);
     const list = allTemplates().filter(function (t) {
-      return (cur === 'Tất cả nhóm' || t.category === cur) && (!q || U.fold(t.code + ' ' + t.title + ' ' + t.description).indexOf(q) >= 0);
+      return (cur === 'Tất cả nhóm' || t.category === cur) && (!q || U.fold(t.code + ' ' + (t.codeAlt || '') + ' ' + t.title + ' ' + t.description).indexOf(q) >= 0);
     });
     $('#cnt-forms').textContent = allTemplates().length;
     const grid = $('#forms-grid');
@@ -1449,7 +1454,7 @@
       return '<details class="fgroup-box" data-group="' + U.esc(g) + '"' + (open ? ' open' : '') + '><summary><span class="gname">' + U.esc(g) + '</span><span class="pill2">' + items.length + '</span></summary>' +
         '<div class="tbl-wrap"><table class="list forms-list"><thead><tr><th>STT</th><th>Mã</th><th>Tên biểu mẫu</th><th>Duyệt/ký</th><th class="acts">Thao tác</th></tr></thead><tbody>' +
         items.map(function (t, i) {
-          return '<tr><td class="n">' + (i + 1) + '</td><td class="code"><b>' + U.esc(t.code) + '</b></td>' +
+          return '<tr><td class="n">' + (i + 1) + '</td><td class="code"><b>' + U.esc(t.code) + '</b>' + (t.codeAlt ? '<br><b>' + U.esc(t.codeAlt) + '</b>' : '') + '</td>' +
             '<td><div class="t">' + U.esc(t.title) + '</div><div class="muted desc">' + U.esc(t.description || '') +
             (t.custom ? ' — Trường: ' + (t.placeholders.length ? U.esc(t.placeholders.join(', ')) : 'chưa có') : '') + '</div></td>' +
             '<td class="appr">' + U.esc(t.approver || '') + '</td><td class="acts">' + actions(t) + '</td></tr>';
