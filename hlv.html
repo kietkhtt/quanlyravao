@@ -72,6 +72,7 @@
             <button class="btn ghost sm" id="btn-sample" title="Điền dữ liệu ví dụ để xem thử">Xem ví dụ</button>
             <button class="btn sm primary" id="btn-qd" hidden>Đọc từ Quyết định</button>
             <button class="btn sm primary" id="btn-file" hidden title="Tải file Word, Excel hoặc PDF/ảnh lên để phần mềm tự lấy thông tin và điền vào mẫu">Tải file lên (Word/Excel/PDF)</button>
+            <button class="btn sm primary" id="btn-khhl" hidden title="Tải file Word/PDF của bản KHHL lên để kiểm tra đúng mẫu M28, tự động điều chỉnh">Kiểm tra thể thức KHHL</button>
             <button class="btn sm primary" id="btn-batch" hidden>Tạo hàng loạt</button>
             <button class="btn ghost sm" id="btn-clear" title="Xoá thông tin đang nhập của biểu mẫu này">Làm mới</button>
             <span class="autosave" id="autosave" aria-live="polite"></span>
@@ -123,6 +124,7 @@
         <div class="head-actions">
           <input type="search" id="forms-search" placeholder="Tìm biểu mẫu…">
           <select id="forms-cat" aria-label="Lọc theo nhóm"></select>
+          <button class="btn primary" id="btn-khhl-forms" type="button" title="Tải file Word/PDF của Kế hoạch huấn luyện năm lên để kiểm tra đúng mẫu M28">Kiểm tra thể thức KHHL</button>
           <button class="btn primary" id="btn-add-custom" hidden>+ Tải lên file Word</button>
         </div>
       </div>
@@ -188,5 +190,6 @@
   <script src="assets/js/app.js"></script>
   <script src="assets/js/qdreader.js"></script>
   <script src="assets/js/fileimport.js"></script>
+  <script src="assets/js/khhlcheck.js"></script>
 </body>
 </html>

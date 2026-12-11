@@ -146,6 +146,21 @@
     ['', /^ii\.?\s*de xuat/], ['dx1', /^1\.?\s*co so san bai/], ['dx2', /^2\.?\s*kiem tra suc khoe/], ['dx3', /^3\.?\s*tap huan/], ['dx4', /^4\.?\s*che do dinh duong/], ['dx5', /^5\.?\s*cac dieu kien khac/],
     ['', /^phu luc\b/], ['pl_khac', /^phu luc cac bieu mau/]
   ];
+  // Word đánh số tự động: số mục (1., II., a)…) không nằm trong chữ -> so thêm mẫu bỏ số, chỉ với dòng ngắn dạng tiêu đề
+  const NUMHEAD = /^(\(?[ivx]+|\d+|[a-d])[.)]\s/;
+  const looseCache = new Map();
+  function loose(re) {
+    if (!looseCache.has(re)) {
+      const src = re.source.replace(/^\^(\(v\|vi\)|\(i\|1\)|\(ii\|2\)|[ivx]+|\d+|[a-d])(\\\.\?\\\)\?|\\\.\?|\\\)|\\\.)\\s\*/, '^');
+      looseCache.set(re, src === re.source ? null : new RegExp(src));
+    }
+    return looseCache.get(re);
+  }
+  function headTest(re, f) {
+    if (re.test(f)) return true;
+    const lr = f.length <= 90 && !NUMHEAD.test(f) ? loose(re) : null;
+    return !!(lr && lr.test(f));
+  }
   const GUIDE = /^\(?(phan cong nhiem vu cu the|theo dac thu|mau |phan phu luc)/;
   function sectionTexts(lines, out) {
     let cur = -1, key = '';
@@ -155,7 +170,7 @@
       if (!l || /^\d{1,2}$/.test(l)) return; // số trang
       // tìm mốc tiếp theo (không quay lại mốc trước)
       for (let k = cur + 1; k < M28_TEXT.length; k++) {
-        if (M28_TEXT[k][1].test(f)) {
+        if (headTest(M28_TEXT[k][1], f)) {
           cur = k; key = M28_TEXT[k][0];
           const after = l.replace(/^[^:]*:\s*/, l.indexOf(':') >= 0 ? '' : l);
           if (key && key !== '__ck' && l.indexOf(':') >= 0 && after && !isFiller(after)) (buf[key] = buf[key] || []).push(after);

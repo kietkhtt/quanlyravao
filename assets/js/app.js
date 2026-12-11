@@ -299,6 +299,7 @@
     $('#btn-batch').hidden = !t.contract;
     $('#btn-qd').hidden = !t.qdImport;
     $('#btn-file').hidden = !t.fileImport;
+    const bk = $('#btn-khhl'); if (bk) bk.hidden = t.id !== 'M28';
     if (t.qdImport) $('#btn-qd').textContent = t.qdImport.mode === 'cv' ? 'Đọc từ công văn đề nghị (PDF/ảnh)' : 'Đọc từ Quyết định (PDF/ảnh)';
     $$('[data-place]', meta).forEach(function (b) {
       b.addEventListener('click', function () {
@@ -820,6 +821,13 @@
       if (f.mustHave && !String(d[f.key] || '').trim()) out.unshift({ level: 'error', msg: 'Bắt buộc nhập “' + f.label + '” trước khi xuất hoặc in văn bản.', missing: [f] });
     });
     if (t.check) { try { (t.check(filled(t, d), st.settings) || []).forEach(function (c) { out.push(c); }); } catch (e) { console.error(e); } }
+    // Sau khi “Kiểm tra thể thức KHHL” tự điều chỉnh: nhắc các thông tin còn thiếu so với mẫu
+    if (t.id === 'M28' && st.khhl && window.QLHL_KHHL) {
+      const km = window.QLHL_KHHL.missingInfo(d);
+      const kf = km.map(function (m) { return (t.fields || []).find(function (x) { return x.key === m.keys[0]; }); }).filter(Boolean);
+      if (km.length) out.unshift({ level: 'warn', msg: 'Kiểm tra thể thức KHHL (file “' + st.khhl.file + '”): còn thiếu ' + km.length + ' thông tin — ' + km.map(function (m) { return m.label; }).join('; ') + '. Nhập trực tiếp hoặc tải lên file khác.', missing: kf, action: { label: 'Tải lên file khác', run: function () { window.QLHL_KHHL.supplement(window.QLHL_APP); } } });
+      else out.unshift({ level: 'ok', msg: 'Kiểm tra thể thức KHHL: đã đúng mẫu, đủ thông tin bắt buộc.' });
+    }
     if (!out.some(function (c) { return c.level === 'error' || c.level === 'warn'; })) out.unshift({ level: 'ok', msg: 'Đã nhập đủ thông tin bắt buộc.' });
     return out;
   }
@@ -835,6 +843,7 @@
       if (c.action) {
         const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = c.action.label;
         b.addEventListener('click', function () {
+          if (c.action.run) { c.action.run(); return; }
           if (c.action.switchTo) switchTemplate(c.action.switchTo, true);
           if (c.action.set) { Object.assign(data(), c.action.set); persistWork(); renderForm(); schedulePreview(); }
         });
@@ -1952,6 +1961,7 @@
     $('#btn-batch').addEventListener('click', function () { window.QLHL_BATCH.open(window.QLHL_APP); });
     $('#btn-qd').addEventListener('click', function () { window.QLHL_QD.open(window.QLHL_APP); });
     $('#btn-file').addEventListener('click', function () { window.QLHL_FILEIMPORT.open(window.QLHL_APP); });
+    $$('#btn-khhl, #btn-khhl-forms').forEach(function (b) { b.addEventListener('click', function () { window.QLHL_KHHL.open(window.QLHL_APP); }); });
     $('#dlg').addEventListener('change', function (e) {
       if (e.target.id === 'c-file') { const n = $('#c-multi-note'); if (n) n.hidden = e.target.files.length < 2; }
     });
@@ -2053,7 +2063,7 @@
   // Cho phép kiểm thử tự động
   // Phông chữ tải xong thì chia trang lại cho chính xác
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { schedulePreview(); });
-  window.QLHL_APP = { afterImport: function () { autoRecipients(tpl(), data(), null); persistWork(); renderForm(); schedulePreview(); }, st: st, getTpl: getTpl, dialog: dialog, toast: toast, ensureDefaults: ensureDefaults, safeName: safeName, addHistory: addHistory, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit };
+  window.QLHL_APP = { afterImport: function () { autoRecipients(tpl(), data(), null); persistWork(); renderForm(); schedulePreview(); }, st: st, getTpl: getTpl, dialog: dialog, toast: toast, ensureDefaults: ensureDefaults, safeName: safeName, addHistory: addHistory, switchTemplate: switchTemplate, buildDoc: buildDoc, data: data, filled: filled, missingFields: missingFields, computeChecks: computeChecks, M: M, soFromUnit: soFromUnit, selectTab: selectTab, focusMissing: focusMissing };
   void H;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

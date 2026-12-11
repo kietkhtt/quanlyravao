@@ -97,6 +97,22 @@ Nút **“Tải file lên (Word/Excel/PDF)”** ở mẫu M28: chọn kế hoạ
 - Phần II nhập đầy đủ như mẫu: mỗi chu kỳ (bấm “Chi tiết”) có thời kỳ chuẩn bị, giai đoạn chuẩn bị chung / chuẩn bị chuyên môn (nhiệm vụ, chương trình thể lực – kỹ chiến thuật – tâm lý), thời kỳ thi đấu (giai đoạn chuẩn bị thi đấu, giai đoạn thi đấu), thời kỳ chuyển tiếp; danh sách **Tỷ trọng nội dung huấn luyện** và **Kế hoạch huấn luyện tuần** theo chu kỳ, giai đoạn. Đọc từ Word: bảng tỷ trọng, kế hoạch tuần tự gắn đúng chu kỳ, giai đoạn theo vị trí trong file.
 - Mục để trống: in nội dung gợi ý của mẫu (hoặc dòng chấm nếu bỏ chọn); bảng chưa nhập in trống để điền tay. Có thêm “Phụ lục các biểu mẫu có liên quan khác”.
 
+## Kiểm tra thể thức KHHL (cả bản Phòng và bản HLV)
+
+Nút **Kiểm tra thể thức KHHL** (tab Biểu mẫu và form M28) nhận file Word (.docx) hoặc PDF/ảnh. File chỉ được đọc trên máy, không gửi đi đâu.
+
+- **Kết quả**: báo cáo "KHHL ĐÃ ĐÚNG MẪU" hoặc "KẾ HOẠCH HUẤN LUYỆN CẦN ĐIỀU CHỈNH", liệt kê từng mục theo 4 nhóm:
+  - A. Định dạng trang, phông chữ (khổ A4, lề, Times New Roman, cỡ 13–14). Nhóm này chỉ kiểm tra với .docx.
+  - B. Thể thức NĐ30.
+  - C. Phần I.
+  - D. Phần II / Phụ lục, gồm thứ tự các phần.
+- Báo cáo tải được dưới dạng Excel.
+- **Tự động điều chỉnh đúng mẫu**: đưa nội dung đọc được vào mẫu M28 (đúng khổ giấy, lề, phông, bố cục, khối ký).
+  - Mục nào file không có sẽ được báo "CÒN THIẾU N THÔNG TIN".
+  - Người dùng bổ sung bằng một trong hai cách: **Nhập trực tiếp** (nhảy tới ô thiếu) hoặc **Tải lên file khác** (chỉ điền các ô còn trống).
+  - Cảnh báo được giữ ở khung kiểm tra của M28 cho tới khi đủ thông tin.
+- Giới hạn: không đọc được bảng trong PDF. Với file PDF, các mục danh sách dạng bảng được ghi "không kiểm tra được"; nên dùng file .docx.
+
 ## Danh sách: nhập / xuất Excel
 
 Mọi danh sách (HLV, VĐV, giải, thành tích…) có nút **“Tải Excel mẫu”** (có sẵn đúng các cột và dữ liệu đang có) và **“Nhập từ Excel”** (thêm vào cuối hoặc thay toàn bộ). Các cột chi tiết dài (VD phụ lục M20/M21: trình độ, chiều cao, ưu/khuyết điểm…; M18: CCCD, địa chỉ…) chỉ nhập qua Excel để màn hình gọn.

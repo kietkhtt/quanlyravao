@@ -157,6 +157,9 @@ input.invalid, textarea.invalid, select.invalid, .people.invalid, .tags.invalid,
 .chk.info { background: var(--info-soft); color: var(--ink); }
 .chk.ok { background: var(--ok-soft); color: var(--ok); }
 .chk .btn { margin-left: auto; flex: none; }
+.chk { flex-wrap: wrap; }
+.chk > span:nth-child(2) { flex: 1 1 200px; min-width: 0; }
+.chk .btn + .btn { margin-left: 0; }
 
 .actions { position: sticky; bottom: -16px; background: var(--panel); margin: 0 -16px -16px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
 .mode { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin-bottom: 10px; cursor: pointer; }
@@ -388,3 +391,26 @@ mark.hit { background: var(--mark); color: #000; border-radius: 2px; }
 .pdet-long { grid-column: 1 / -1; }
 
 .pcap { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; color: var(--muted); }
+
+/* ===== Kiểm tra thể thức KHHL ===== */
+.kh-report { max-width: 100%; }
+.dlg:has(.kh-report), .dlg:has(.kh-miss) { width: min(980px, calc(100vw - 24px)); max-width: none; }
+.kh-banner { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 10px; margin: 0 0 12px; border: 1px solid; }
+.kh-banner b { font-size: 1.05rem; letter-spacing: .02em; }
+.kh-banner.ok { background: #e8f6ee; border-color: #2e8b57; color: #145a32; }
+.kh-banner.bad { background: #fdecea; border-color: #c0392b; color: #7b241c; }
+.kh-banner.warn { background: #fff6e0; border-color: #d68910; color: #7e5109; }
+.kh-body { max-height: 52vh; overflow: auto; }
+.kh-g { margin: 12px 0 6px; font-size: .98rem; }
+.kh-tbl th { font-weight: 700; background: none; }
+.kh-tbl td:nth-child(3) { white-space: nowrap; }
+.kh-ok { color: #1e7e34; font-weight: 600; }
+.kh-bad { color: #c0392b; font-weight: 700; }
+.kh-na { color: var(--muted, #888); }
+.kh-row-bad td { background: rgba(192, 57, 43, .06); }
+.kh-miss { margin: 6px 0 10px 20px; max-height: 40vh; overflow: auto; }
+.kh-miss li { margin: 2px 0; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kh-banner.ok { background: #12301f; color: #a9e3bf; } :root:not([data-theme="light"]) .kh-banner.bad { background: #3a1512; color: #f5b7b1; } :root:not([data-theme="light"]) .kh-banner.warn { background: #3a2a0c; color: #f8d58c; } }
+:root[data-theme="dark"] .kh-banner.ok { background: #12301f; color: #a9e3bf; }
+:root[data-theme="dark"] .kh-banner.bad { background: #3a1512; color: #f5b7b1; }
+:root[data-theme="dark"] .kh-banner.warn { background: #3a2a0c; color: #f8d58c; }
