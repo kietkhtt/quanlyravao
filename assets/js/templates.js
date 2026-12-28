@@ -45,7 +45,9 @@
     return S.donVi.split('\n').map(function (t) { return { text: t }; })
       .concat([{ text: 'PHÒNG QUẢN LÝ HUẤN LUYỆN', b: true }, { text: 'VÀ CÔNG TÁC CHÍNH TRỊ', b: true }]);
   }
-  function number(d, kh, noteNo) { return ['Số: ', F(d.so_vb, '……'), '/' + kh].concat(noteNo ? [N(noteNo)] : []); }
+  // Chỗ trống số văn bản: đủ rộng để Văn thư ghi số từ 4 chữ số trở lên (VD 1250)
+  const SO_PH = '…………';
+  function number(d, kh, noteNo) { return ['Số: ', F(d.so_vb, SO_PH), '/' + kh].concat(noteNo ? [N(noteNo)] : []); }
 
   function range(d, a, b) { return ['Từ ngày ', FS(d[a || 'tu_ngay']), ' đến ngày ', FS(d[b || 'den_ngay'])]; }
   function rangeLong(d, a, b) {
@@ -315,7 +317,7 @@
         const dv = String(d.don_vi_gui || d.kinh_gui || '').trim();
         blocks.push(M.pageBreak());
         blocks.push(M.appendixTitle([['DANH SÁCH'], [whoTat + ' ' + TEAM(d) + ' CỦA ', { text: dv ? U.upper(dv) : '……………', miss: !dv }, ' VỀ ĐƠN VỊ']],
-          ['(Đính kèm Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
+          ['(Đính kèm Công văn số ', F(d.so_vb, SO_PH), '/' + S.khCV + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
         blocks.push(M.table({ head: [[{ text: 'TT' }, { text: 'HỌ TÊN' }, { text: 'CHỨC DANH' }, { text: 'GHI CHÚ' }]], widths: [9, 45, 22, 24], align: ['center', 'left', 'center', 'left'],
           rows: hv.map(function (p, i) { return [String(i + 1), p.ho_ten || '', isHLV(p) ? 'HLV' : 'VĐV', p.ghi_chu || '']; }) }));
       }
@@ -605,7 +607,7 @@
         M.closing([['- Như trên;'], ['- Các phòng, ban liên quan;'], luu(S, d)], signer(S, d)),
         M.pageBreak(),
         M.appendixTitle([['DANH SÁCH TẬP HUẤN ĐỘI TUYỂN ' + TEAM(d) + ' QUỐC GIA'], ['TẠI ' + U.upper(S.tenTrungTam)]],
-          ['(Kèm theo Công văn số: ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), '\ncủa ' + S.tenTrungTam + ')']),
+          ['(Kèm theo Công văn số: ', F(d.so_vb, SO_PH), '/' + S.khCV + ' ', NVT(), '\ncủa ' + S.tenTrungTam + ')']),
         M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Đơn vị' }, { text: 'Chức danh' }]], widths: [10, 38, 30, 22], align: ['center', 'left', 'left', 'center'],
           rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.don_vi || '', p.chuc_danh || '']; }) : emptyRows(5, 4) })
       );
@@ -663,7 +665,7 @@
       if (list.length >= 3) {
         blocks.push(M.pageBreak());
         blocks.push(M.appendixTitle([['DANH SÁCH ' + U.upper(dt.full) + ' THÔI TẬP HUẤN'], ['ĐỘI TUYỂN ' + TEAM(d) + ' QUỐC GIA NĂM ' + yr(d)]],
-          ['(Kèm theo Công văn số: ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
+          ['(Kèm theo Công văn số: ', F(d.so_vb, SO_PH), '/' + S.khCV + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
         blocks.push(M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Chức danh' }]], widths: [10, 50, 18, 22], align: ['center', 'left', 'center', 'center'],
           rows: list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.vai_tro || '']; }) }));
       }
@@ -811,7 +813,7 @@
         M.closing([['- Như trên;'], ['- Các phòng, ban trực thuộc Trung tâm;'], ['- BHL đội tuyển ', team(d), ';'], luu(S, d)], signer(S, d)),
         M.pageBreak(),
         M.appendixTitle([['DANH SÁCH HLV, VĐV ĐƠN VỊ ', { text: d.don_vi ? U.upper(d.don_vi) : '……', miss: !d.don_vi }, ' GỬI TẬP HUẤN NĂM ' + (U.year(d.tu_ngay) || yr(d))]],
-          ['(Kèm theo Công văn số ', F(d.so_vb, '……'), '/' + S.khCV + ' ', NVT(), '\ncủa ' + S.tenTrungTam + ')']),
+          ['(Kèm theo Công văn số ', F(d.so_vb, SO_PH), '/' + S.khCV + ' ', NVT(), '\ncủa ' + S.tenTrungTam + ')']),
         M.table({ head: [[{ text: 'TT' }, { text: 'Họ và tên' }, { text: 'Chức danh' }, { text: 'Ghi chú' }]], widths: [10, 45, 22, 23], align: ['center', 'left', 'center', 'left'],
           rows: list.length ? list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.chuc_danh || '', p.ghi_chu || '']; }) : emptyRows(5, 4) })
       ];
@@ -907,7 +909,7 @@
       if (list.length >= 4) {
         blocks.push(M.pageBreak());
         blocks.push(M.appendixTitle([['DANH SÁCH ' + U.upper(dt.full) + ' THÔI TẬP HUẤN'], ['ĐỘI TUYỂN ' + TEAM(d) + ' QUỐC GIA NĂM ' + yr(d)]],
-          ['(Kèm theo Tờ trình số: ', F(d.so_vb, '……'), '/' + S.khTTrTT + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
+          ['(Kèm theo Tờ trình số: ', F(d.so_vb, SO_PH), '/' + S.khTTrTT + ' ', NVT(), ' của ' + S.tenTrungTam + ')']));
         blocks.push(M.table({ head: [[{ text: 'STT' }, { text: 'Họ và tên' }, { text: 'Năm sinh' }, { text: 'Đơn vị' }, { text: 'Chức danh' }, { text: 'Lý do thôi tập huấn' }]],
           widths: [7, 24, 11, 20, 12, 26], align: ['center', 'left', 'center', 'left', 'center', 'left'],
           rows: list.map(function (p, i) { return [String(i + 1), p.ho_ten || '', p.nam_sinh || '', p.don_vi || '', p.vai_tro || '', p.ly_do || '']; }) }));
