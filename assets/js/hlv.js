@@ -72,7 +72,7 @@
   // Trường trong biểu mẫu <- thông tin hồ sơ (chỉ điền khi ô chưa từng được nhập)
   const MAP = {
     ho_ten: 'ho_ten', ten_hlv: 'ho_ten', nguoi_soan: 'ho_ten',
-    doi_tuyen: 'doi_tuyen', so_qd: 'so_qd', ngay_qd: 'ngay_qd',
+    doi_tuyen: 'doi_tuyen', so_qd: 'so_qd', ngay_qd: 'ngay_qd', th_tu: 'th_tu', th_den: 'th_den',
     co_so: 'co_so', ten_ban: 'ten_ban'
   };
   function prefill(t, d) {

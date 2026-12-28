@@ -538,7 +538,8 @@
     let n = 0;
     fields.forEach(function (k) {
       const v = (document.getElementById('qd-' + k) || {}).value;
-      if (v && (over || !d[k] || (Array.isArray(d[k]) && !d[k].length))) { d[k] = v.trim(); n++; }
+      const dk = (cfg.map && cfg.map[k]) || k; // VD đơn nghỉ phép: ngày tập huấn của QĐ -> th_tu/th_den (không đè ngày nghỉ)
+      if (v && (over || !d[dk] || (Array.isArray(d[dk]) && !d[dk].length))) { d[dk] = v.trim(); n++; }
     });
     if (isCV) {
       const g = (document.getElementById('qd-ten_giai') || {}).value, nd = (document.getElementById('qd-noi_dung_ve') || {}).value;

@@ -159,6 +159,10 @@
       fields.push(Object.assign({}, fBan, { showIf: function (d) { return d.co_so === 'ban'; } }));
     }
     fields.push(
+      { group: 'Căn cứ Quyết định tập huấn' },
+      fQd[0], fQd[1],
+      { key: 'th_tu', label: 'Tập huấn từ ngày', type: 'date', required: true, half: true },
+      { key: 'th_den', label: 'Tập huấn đến ngày', type: 'date', required: true, half: true },
       { group: 'Thời gian nghỉ' },
       { key: 'tu_ngay', label: 'Từ ngày', type: 'date', required: true, half: true },
       { key: 'den_ngay', label: 'Đến hết ngày', type: 'date', required: true, half: true },
@@ -172,7 +176,8 @@
     }
     fields.push(fNgay('Ngày viết đơn'));
     T.push({
-      id: o.id, code: o.code, category: 'Nghỉ phép', target: isH ? 'Huấn luyện viên' : 'Vận động viên',
+      id: o.id, code: o.code, category: 'Nghỉ phép',
+      qdImport: { fields: ['so_qd', 'ngay_qd', 'doi_tuyen', 'tu_ngay', 'den_ngay'], map: { tu_ngay: 'th_tu', den_ngay: 'th_den' } }, target: isH ? 'Huấn luyện viên' : 'Vận động viên',
       title: o.title, approver: o.bgd ? 'Ban Giám đốc' : 'Trưởng phòng QLHL&CTCT',
       description: o.desc, fields: fields,
       sample: { ho_ten: isH ? 'Trần Văn B' : 'Nguyễn Văn A', doi_tuyen: isH ? 'Bơi lội' : 'Điền kinh', ly_do: 'Giải quyết việc gia đình', co_so: 'thuduc' },
@@ -184,6 +189,7 @@
         if (o.bgd) blocks.push(M.kinhGui([['- Ban Giám đốc ' + S.tenTrungTam + ';'], ['- ' + S.phongQLHL + ';'], ['- ', nn, '.', N(2)]]));
         else blocks.push(M.kinhGui([[S.phongQLHL + '.']]));
         blocks.push(
+          P(['Căn cứ Quyết định số ', docNo(d.so_qd, '/QĐ-TDTTVN'), ' ', FD(d.ngay_qd), ' về việc tập huấn đội tuyển ', team(d), ' tại ' + S.tenTrungTam + ' từ ', FD(d.th_tu), ' đến ', FD(d.th_den), ';']),
           P([pr + ' tên: ', F(d.ho_ten)], { align: 'left' }),
           P(['Là ' + o.who + ' đội: ', team(d)], { align: 'left' }),
           P(['Hôm nay' + (isH ? ', ' : ' ') + pl + ' viết đơn này kính mong ' + (o.bgd ? 'Ban Giám đốc, ' + S.phongQLHL + ', ' : S.phongQLHL + ' '),
@@ -225,6 +231,9 @@
             out.push({ level: 'warn', msg: 'Nghỉ ' + n + ' ngày thuộc mẫu ' + t.code + ' (' + t.title + ', ' + t.approver + ' duyệt).', action: { label: 'Chuyển sang ' + t.code, switchTo: right } });
           }
         }
+        const th = U.daysInclusive(d.th_tu, d.th_den);
+        if (th != null && th < 1) out.push({ level: 'error', msg: '“Tập huấn đến ngày” phải sau hoặc bằng “Tập huấn từ ngày” (kiểm tra lại theo Quyết định tập huấn).' });
+        else if (th != null && n != null && n >= 1 && (U.daysInclusive(d.th_tu, d.tu_ngay) < 1 || U.daysInclusive(d.den_ngay, d.th_den) < 1)) out.push({ level: 'warn', msg: 'Thời gian nghỉ phép nằm ngoài thời gian tập huấn theo Quyết định — kiểm tra lại ngày.' });
         return out;
       }
     });
