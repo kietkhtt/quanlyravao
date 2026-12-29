@@ -1563,11 +1563,11 @@
     const out = $('#ct-list');
     if (st.ctCat === 'tinh') {
       const rows = DATA.tinhThanh.filter(function (t) {
-        return !q || U.fold([t.ten, t.so, t.sapNhap, t.vung, t.loai].concat(t.diaBanCu).join(' ')).indexOf(q) >= 0;
+        return !q || U.fold([t.ten, t.so, t.sapNhap, t.ghiChu || '', t.vung, t.loai].concat(t.diaBanCu).join(' ')).indexOf(q) >= 0;
       });
       out.innerHTML = rows.length ? '<div class="tbl-wrap"><table class="list"><thead><tr><th>STT</th><th>Tỉnh, thành phố</th><th>Hợp nhất từ</th><th>Sở phụ trách thể thao</th><th></th></tr></thead><tbody>' +
         rows.map(function (t, i) {
-          return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + hi(t.ten, q) + '</b><div class="muted" style="font-size:12px">' + U.esc(t.loai) + ' · ' + U.esc(t.vung) + '</div></td><td>' + hi(t.diaBanCu.join(', '), q) + '<div class="muted" style="font-size:12px">' + U.esc(t.sapNhap) + '</div></td><td>' + hi(t.so, q) + '</td>' +
+          return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + hi(t.ten, q) + '</b><div class="muted" style="font-size:12px">' + U.esc(t.loai) + ' · ' + U.esc(t.vung) + '</div></td><td>' + hi(t.diaBanCu.join(', '), q) + '<div class="muted" style="font-size:12px">' + U.esc(t.sapNhap) + '</div></td><td>' + hi(t.so, q) + (t.ghiChu ? '<div class="muted" style="font-size:12px">' + U.esc(t.ghiChu) + '</div>' : '') + '</td>' +
             '<td class="acts"><button class="btn sm" data-copy="' + U.esc(t.so) + '">Sao chép</button></td></tr>';
         }).join('') + '</tbody></table></div>' : '<div class="empty">Không tìm thấy kết quả.</div>';
     } else {

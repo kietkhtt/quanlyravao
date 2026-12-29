@@ -258,7 +258,7 @@
     codeFor: function (d) { return people(d).length > 3 ? 'M05b' : 'M05'; },
     fields: [
       { group: 'Công văn đến' },
-      { key: 'kinh_gui', label: 'Kính gửi (đơn vị đề nghị)', type: 'so', required: true, placeholder: 'VD: Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai' },
+      { key: 'kinh_gui', label: 'Kính gửi (đơn vị đề nghị)', type: 'so', required: true, placeholder: 'VD: Sở Văn hóa, Thể thao và Du lịch thành phố Đồng Nai' },
       { key: 'so_cv_den', label: 'Số công văn đến', type: 'text', required: true, placeholder: 'VD: 345/SVHTTDL-TDTT', half: true },
       { key: 'ngay_cv_den', label: 'Ngày công văn đến', type: 'date', required: true, half: true },
       { key: 'don_vi_gui', label: 'Cơ quan ban hành công văn đến', type: 'so', placeholder: 'Để trống nếu trùng “Kính gửi”', auto: function (d) { return d.kinh_gui; } },
@@ -274,11 +274,11 @@
       ], help: 'Từ 03 người trở xuống: dùng mẫu M05 (ghi tên ngay trong công văn). Trên 03 người: phần mềm tự chuyển sang mẫu M05b – công văn ghi “(danh sách đính kèm)” và lập trang danh sách kèm theo.' },
       { key: 'tu_ngay', label: 'Từ ngày', type: 'date', required: true, half: true },
       { key: 'den_ngay', label: 'Đến ngày', type: 'date', required: true, half: true },
-      { key: 'don_vi_quan_ly', label: 'Đơn vị quản lý, chi trả chế độ khi về địa phương', type: 'unit', required: true, placeholder: 'VD: Trung tâm Huấn luyện và Thi đấu TDTT tỉnh Đồng Nai', auto: function (d) { return /^trung tâm/i.test(String(d.kinh_gui || '').trim()) ? String(d.kinh_gui).trim() : suggestCenter(d.kinh_gui); }, help: 'Tự gợi ý: chính đơn vị đề nghị (nếu là Trung tâm) hoặc Trung tâm HL&TĐ TDTT cùng tỉnh.' },
+      { key: 'don_vi_quan_ly', label: 'Đơn vị quản lý, chi trả chế độ khi về địa phương', type: 'unit', required: true, placeholder: 'VD: Trung tâm Huấn luyện và Thi đấu TDTT thành phố Đồng Nai', auto: function (d) { return /^trung tâm/i.test(String(d.kinh_gui || '').trim()) ? String(d.kinh_gui).trim() : suggestCenter(d.kinh_gui); }, help: 'Tự gợi ý: chính đơn vị đề nghị (nếu là Trung tâm) hoặc Trung tâm HL&TĐ TDTT cùng tỉnh.' },
       { group: 'Ban hành' },
       fSoVT
     ],
-    sample: { kinh_gui: 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai', so_cv_den: '345/SVHTTDL-TDTT', doi_tuyen: 'Bắn súng', ten_giai: 'Vô địch Bắn súng các câu lạc bộ quốc gia', ds: [{ vai_tro: 'HLV', ho_ten: 'Trần Văn H' }, { vai_tro: 'VĐV', ho_ten: 'Lê Văn C' }, { vai_tro: 'VĐV', ho_ten: 'Phạm Thị D' }] },
+    sample: { kinh_gui: 'Sở Văn hóa, Thể thao và Du lịch thành phố Đồng Nai', so_cv_den: '345/SVHTTDL-TDTT', doi_tuyen: 'Bắn súng', ten_giai: 'Vô địch Bắn súng các câu lạc bộ quốc gia', ds: [{ vai_tro: 'HLV', ho_ten: 'Trần Văn H' }, { vai_tro: 'VĐV', ho_ten: 'Lê Văn C' }, { vai_tro: 'VĐV', ho_ten: 'Phạm Thị D' }] },
     fileName: function (d) { return 'CV phuc dap - ' + (d.kinh_gui || ''); },
     build: function (d, S) {
       const list = people(d);
@@ -640,7 +640,7 @@
       { key: 'tu_ngay', label: 'Thôi tập huấn kể từ ngày', type: 'date', required: true },
       fSoVT
     ],
-    sample: { ten_so: 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai', doi_tuyen: 'Taekwondo', so_qd: '125', so_qd_thoi: '560', ds: [{ vai_tro: 'VĐV', ho_ten: 'Nguyễn Văn C', nam_sinh: '2003' }] },
+    sample: { ten_so: 'Sở Văn hóa, Thể thao và Du lịch thành phố Đồng Nai', doi_tuyen: 'Taekwondo', so_qd: '125', so_qd_thoi: '560', ds: [{ vai_tro: 'VĐV', ho_ten: 'Nguyễn Văn C', nam_sinh: '2003' }] },
     fileName: function (d) { return 'CV thong bao thoi tap huan - ' + (d.ten_so || ''); },
     build: function (d, S) {
       const list = people(d), dt = doiTuong(list);
@@ -729,7 +729,7 @@
       { key: 'dg4', label: '4. Đề xuất, kiến nghị', type: 'textarea' },
       { group: 'Ký' }, fHlvKy, fNgay()
     ],
-    sample: { doi_tuyen: 'Cầu lông', so_qd: '145', ten_giai: 'Vô địch Cầu lông các cây vợt xuất sắc quốc gia năm 2026', dia_diem: 'Nhà thi đấu TDTT tỉnh Bắc Ninh', thanh_phan: [{ ho_ten: 'Nguyễn Văn H', chuc_danh: 'HLV' }, { ho_ten: 'Trần Thị L', chuc_danh: 'VĐV' }], ket_qua: [{ ho_ten: 'Trần Thị L', noi_dung: 'Đơn nữ', huy_chuong: 'HCV' }] },
+    sample: { doi_tuyen: 'Cầu lông', so_qd: '145', ten_giai: 'Vô địch Cầu lông các cây vợt xuất sắc quốc gia năm 2026', dia_diem: 'Nhà thi đấu TDTT thành phố Bắc Ninh', thanh_phan: [{ ho_ten: 'Nguyễn Văn H', chuc_danh: 'HLV' }, { ho_ten: 'Trần Thị L', chuc_danh: 'VĐV' }], ket_qua: [{ ho_ten: 'Trần Thị L', noi_dung: 'Đơn nữ', huy_chuong: 'HCV' }] },
     fileName: function (d) { return 'Bao cao ket qua giai - ' + (d.doi_tuyen || ''); },
     build: function (d, S) {
       const tp = people(d, 'thanh_phan'), kq = people(d, 'ket_qua'), dd = people(d, 'ket_qua_dd');
@@ -1587,7 +1587,7 @@
       ] },
       { key: 'huong_dan', label: 'In kèm phần Hướng dẫn 5 trường hợp', type: 'check', default: true }
     ],
-    sample: { don_vi: 'Trung tâm Huấn luyện và Thi đấu thể thao tỉnh Đồng Nai', doi_tuyen: 'Bơi lội', tu_ngay: '2027-01-05', den_ngay: '2027-12-31', ds: [{ ho_ten: 'Nguyễn Văn A', nam_sinh: '2004', mon: 'Bơi lội' }, { ho_ten: 'Trần Thị B', nam_sinh: '2006', mon: 'Bơi lội' }] },
+    sample: { don_vi: 'Trung tâm Huấn luyện và Thi đấu thể thao thành phố Đồng Nai', doi_tuyen: 'Bơi lội', tu_ngay: '2027-01-05', den_ngay: '2027-12-31', ds: [{ ho_ten: 'Nguyễn Văn A', nam_sinh: '2004', mon: 'Bơi lội' }, { ho_ten: 'Trần Thị B', nam_sinh: '2006', mon: 'Bơi lội' }] },
     fileName: function (d) { return 'Bang xac nhan luong BH - ' + (d.don_vi || d.doi_tuyen || ''); },
     build: function (d, S) {
       const list = people(d);
@@ -1716,7 +1716,7 @@
         { group: 'Công văn đề nghị của địa phương' },
         { key: 'so_cv_den', label: 'Số công văn', type: 'text', required: true, half: true, placeholder: 'VD: 345/SVHTTDL-TDTT' },
         { key: 'ngay_cv_den', label: 'Ngày công văn', type: 'date', required: true, half: true },
-        { key: 'don_vi_gui', label: 'Đơn vị gửi công văn', type: 'so', required: true, placeholder: 'VD: Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai' },
+        { key: 'don_vi_gui', label: 'Đơn vị gửi công văn', type: 'so', required: true, placeholder: 'VD: Sở Văn hóa, Thể thao và Du lịch thành phố Đồng Nai' },
         { key: 've_viec', label: 'Công văn về việc', type: 'text', default: 'gửi vận động viên tập huấn tại Trung tâm Huấn luyện thể thao quốc gia' },
         { group: 'Tiếp nhận' },
         { key: 'ds', label: 'VĐV gửi tập huấn', type: 'people', required: true, help: EXCEL_HELP, columns: [
@@ -1730,7 +1730,7 @@
         fNam,
         { group: 'Ký' }, fTen(), fNgay()
       ].filter(Boolean),
-      sample: { doi_tuyen: 'Taekwondo', so_cv_den: '345/SVHTTDL-TDTT', don_vi_gui: 'Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai', tu_ngay: '2027-01-05', den_ngay: '2027-06-30', ds: [{ ho_ten: 'Lê Văn C', nam_sinh: '2008', don_vi: 'Đồng Nai' }] },
+      sample: { doi_tuyen: 'Taekwondo', so_cv_den: '345/SVHTTDL-TDTT', don_vi_gui: 'Sở Văn hóa, Thể thao và Du lịch thành phố Đồng Nai', tu_ngay: '2027-01-05', den_ngay: '2027-06-30', ds: [{ ho_ten: 'Lê Văn C', nam_sinh: '2008', don_vi: 'Đồng Nai' }] },
       fileName: function (d) { return 'To trinh tiep nhan VDV gui tap huan - ' + (d.doi_tuyen || ''); },
       build: function (d, S) {
         const list = people(d);

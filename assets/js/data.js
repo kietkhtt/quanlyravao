@@ -1,4 +1,4 @@
-/* Danh bạ dùng chung — dữ liệu chuẩn (34 tỉnh/thành sau sắp xếp ĐVHC 2025).
+/* Danh bạ dùng chung — dữ liệu chuẩn (34 tỉnh/thành sau sắp xếp ĐVHC 2025; cập nhật 12/2026: 9 thành phố trực thuộc TW, tên Sở sau hợp nhất).
    Có thể bổ sung trực tiếp trong tab "Danh bạ" của phần mềm. */
 window.QLHL_DATA = {
  "tinhThanh": [
@@ -6,13 +6,14 @@ window.QLHL_DATA = {
    "ten": "Thành phố Hồ Chí Minh",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Nam",
-   "so": "Sở Văn hóa và Thể thao Thành phố Hồ Chí Minh",
+   "so": "Sở Văn hóa, Thể thao và Du lịch Thành phố Hồ Chí Minh",
    "diaBanCu": [
     "TP. Hồ Chí Minh",
     "Bình Dương",
     "Bà Rịa - Vũng Tàu"
    ],
-   "sapNhap": "Hợp nhất TP. Hồ Chí Minh, tỉnh Bình Dương và tỉnh Bà Rịa - Vũng Tàu"
+   "sapNhap": "Hợp nhất TP. Hồ Chí Minh, tỉnh Bình Dương và tỉnh Bà Rịa - Vũng Tàu",
+   "ghiChu": "Sở Du lịch sáp nhập vào Sở Văn hóa và Thể thao, thành Sở Văn hóa, Thể thao và Du lịch từ 01/01/2027"
   },
   {
    "ten": "Thành phố Hà Nội",
@@ -28,7 +29,7 @@ window.QLHL_DATA = {
    "ten": "Thành phố Hải Phòng",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Bắc",
-   "so": "Sở Văn hóa và Thể thao thành phố Hải Phòng",
+   "so": "Sở Văn hóa, Thể thao và Du lịch thành phố Hải Phòng",
    "diaBanCu": [
     "Hải Phòng",
     "Hải Dương"
@@ -39,12 +40,13 @@ window.QLHL_DATA = {
    "ten": "Thành phố Đà Nẵng",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Trung",
-   "so": "Sở Văn hóa và Thể thao thành phố Đà Nẵng",
+   "so": "Sở Văn hóa, Thể thao và Du lịch thành phố Đà Nẵng",
    "diaBanCu": [
     "Đà Nẵng",
     "Quảng Nam"
    ],
-   "sapNhap": "Hợp nhất TP. Đà Nẵng và tỉnh Quảng Nam"
+   "sapNhap": "Hợp nhất TP. Đà Nẵng và tỉnh Quảng Nam",
+   "ghiChu": "Hợp nhất Sở Văn hóa và Thể thao với Sở Du lịch từ 01/5/2025"
   },
   {
    "ten": "Thành phố Cần Thơ",
@@ -62,12 +64,48 @@ window.QLHL_DATA = {
    "ten": "Thành phố Huế",
    "loai": "TP. Trực thuộc TW",
    "vung": "Miền Trung",
-   "so": "Sở Văn hóa và Thể thao thành phố Huế",
+   "so": "Sở Văn hóa, Thể thao và Du lịch thành phố Huế",
    "diaBanCu": [
     "Huế",
     "Thừa Thiên Huế"
    ],
-   "sapNhap": "Thành phố trực thuộc Trung ương trên nền tảng Thừa Thiên Huế"
+   "sapNhap": "Thành phố trực thuộc Trung ương trên nền tảng Thừa Thiên Huế",
+   "ghiChu": "Hợp nhất Sở Văn hóa và Thể thao với Sở Du lịch từ 01/9/2026"
+  },
+  {
+   "ten": "Thành phố Quảng Ninh",
+   "loai": "TP. Trực thuộc TW",
+   "vung": "Miền Bắc",
+   "so": "Sở Văn hóa, Thể thao và Du lịch thành phố Quảng Ninh",
+   "diaBanCu": [
+    "Quảng Ninh"
+   ],
+   "sapNhap": "Giữ nguyên địa giới hành chính",
+   "ghiChu": "Thành phố trực thuộc Trung ương từ 01/9/2026 (Nghị quyết 36/2026/QH16)"
+  },
+  {
+   "ten": "Thành phố Bắc Ninh",
+   "loai": "TP. Trực thuộc TW",
+   "vung": "Miền Bắc",
+   "so": "Sở Văn hóa, Thể thao và Du lịch thành phố Bắc Ninh",
+   "diaBanCu": [
+    "Bắc Ninh",
+    "Bắc Giang"
+   ],
+   "sapNhap": "Hợp nhất tỉnh Bắc Ninh và tỉnh Bắc Giang",
+   "ghiChu": "Thành phố trực thuộc Trung ương từ 20/9/2026"
+  },
+  {
+   "ten": "Thành phố Đồng Nai",
+   "loai": "TP. Trực thuộc TW",
+   "vung": "Miền Nam",
+   "so": "Sở Văn hóa, Thể thao và Du lịch thành phố Đồng Nai",
+   "diaBanCu": [
+    "Đồng Nai",
+    "Bình Phước"
+   ],
+   "sapNhap": "Hợp nhất tỉnh Đồng Nai và tỉnh Bình Phước",
+   "ghiChu": "Thành phố trực thuộc Trung ương từ 30/4/2026"
   },
   {
    "ten": "Tỉnh Lai Châu",
@@ -120,16 +158,6 @@ window.QLHL_DATA = {
    "sapNhap": "Giữ nguyên địa giới hành chính"
   },
   {
-   "ten": "Tỉnh Quảng Ninh",
-   "loai": "Tỉnh",
-   "vung": "Miền Bắc",
-   "so": "Sở Văn hóa và Thể thao tỉnh Quảng Ninh",
-   "diaBanCu": [
-    "Quảng Ninh"
-   ],
-   "sapNhap": "Giữ nguyên địa giới hành chính"
-  },
-  {
    "ten": "Tỉnh Thanh Hóa",
    "loai": "Tỉnh",
    "vung": "Miền Trung",
@@ -143,7 +171,7 @@ window.QLHL_DATA = {
    "ten": "Tỉnh Nghệ An",
    "loai": "Tỉnh",
    "vung": "Miền Trung",
-   "so": "Sở Văn hóa và Thể thao tỉnh Nghệ An",
+   "so": "Sở Văn hóa, Thể thao và Du lịch tỉnh Nghệ An",
    "diaBanCu": [
     "Nghệ An"
    ],
@@ -205,17 +233,6 @@ window.QLHL_DATA = {
    "sapNhap": "Hợp nhất tỉnh Phú Thọ, tỉnh Vĩnh Phúc và tỉnh Hòa Bình"
   },
   {
-   "ten": "Tỉnh Bắc Ninh",
-   "loai": "Tỉnh",
-   "vung": "Miền Bắc",
-   "so": "Sở Văn hóa, Thể thao và Du lịch tỉnh Bắc Ninh",
-   "diaBanCu": [
-    "Bắc Ninh",
-    "Bắc Giang"
-   ],
-   "sapNhap": "Hợp nhất tỉnh Bắc Ninh và tỉnh Bắc Giang"
-  },
-  {
    "ten": "Tỉnh Hưng Yên",
    "loai": "Tỉnh",
    "vung": "Miền Bắc",
@@ -230,13 +247,14 @@ window.QLHL_DATA = {
    "ten": "Tỉnh Ninh Bình",
    "loai": "Tỉnh",
    "vung": "Miền Bắc",
-   "so": "Sở Văn hóa và Thể thao tỉnh Ninh Bình",
+   "so": "Sở Văn hóa, Thể thao và Du lịch tỉnh Ninh Bình",
    "diaBanCu": [
     "Ninh Bình",
     "Nam Định",
     "Hà Nam"
    ],
-   "sapNhap": "Hợp nhất tỉnh Ninh Bình, tỉnh Nam Định và tỉnh Hà Nam"
+   "sapNhap": "Hợp nhất tỉnh Ninh Bình, tỉnh Nam Định và tỉnh Hà Nam",
+   "ghiChu": "Hợp nhất Sở Văn hóa và Thể thao với Sở Du lịch từ 01/12/2026"
   },
   {
    "ten": "Tỉnh Quảng Trị",
@@ -275,7 +293,7 @@ window.QLHL_DATA = {
    "ten": "Tỉnh Khánh Hòa",
    "loai": "Tỉnh",
    "vung": "Miền Trung",
-   "so": "Sở Văn hóa và Thể thao tỉnh Khánh Hòa",
+   "so": "Sở Văn hóa, Thể thao và Du lịch tỉnh Khánh Hòa",
    "diaBanCu": [
     "Khánh Hòa",
     "Ninh Thuận"
@@ -304,17 +322,6 @@ window.QLHL_DATA = {
     "Phú Yên"
    ],
    "sapNhap": "Hợp nhất tỉnh Đắk Lắk và tỉnh Phú Yên"
-  },
-  {
-   "ten": "Tỉnh Đồng Nai",
-   "loai": "Tỉnh",
-   "vung": "Miền Nam",
-   "so": "Sở Văn hóa, Thể thao và Du lịch tỉnh Đồng Nai",
-   "diaBanCu": [
-    "Đồng Nai",
-    "Bình Phước"
-   ],
-   "sapNhap": "Hợp nhất tỉnh Đồng Nai và tỉnh Bình Phước"
   },
   {
    "ten": "Tỉnh Tây Ninh",
@@ -385,7 +392,7 @@ window.QLHL_DATA = {
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Sơn La",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Cao Bằng",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Lạng Sơn",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Quảng Ninh",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Quảng Ninh",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Thanh Hóa",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Nghệ An",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Hà Tĩnh",
@@ -393,7 +400,7 @@ window.QLHL_DATA = {
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Lào Cai",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Thái Nguyên",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Phú Thọ",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Bắc Ninh",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Bắc Ninh",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Hưng Yên",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Ninh Bình",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Quảng Trị",
@@ -402,7 +409,7 @@ window.QLHL_DATA = {
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Khánh Hòa",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Lâm Đồng",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Đắk Lắk",
-  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Đồng Nai",
+  "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao thành phố Đồng Nai",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Tây Ninh",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Đồng Tháp",
   "Trung tâm Huấn luyện và Thi đấu Thể dục thể thao tỉnh Vĩnh Long",
